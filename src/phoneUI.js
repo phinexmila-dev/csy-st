@@ -73,19 +73,53 @@ export class PhoneUI {
         root.className = 'csy-st-hidden';
         root.innerHTML = `
             <div class="csy-st-backdrop"></div>
-            <div class="csy-st-phone" role="dialog" aria-modal="true" aria-label="CSY 小手机">
-                <div class="csy-st-statusbar">
-                    <span class="csy-st-clock"></span>
-                    <span class="csy-st-char-pill"></span>
-                    <button type="button" class="csy-st-close-btn" title="收起小手机">✕</button>
-                </div>
-                <div class="csy-st-body"></div>
-                <div class="csy-st-toast csy-st-hidden" role="status" aria-live="polite"></div>
-                <div class="csy-st-dock">
-                    <button type="button" data-nav="home">🏠<span>桌面</span></button>
-                    <button type="button" data-nav="chat">💬<span>Message</span></button>
-                    <button type="button" data-nav="memory">🧠<span>记忆</span></button>
-                    <button type="button" data-nav="settings">⚙️<span>设置</span></button>
+            <div class="csy-phone-bezel" role="dialog" aria-modal="true" aria-label="CSY 小手机">
+                <div class="csy-phone-screen">
+                    <!-- iOS Dynamic Island / Notch -->
+                    <div class="csy-dynamic-island-row">
+                        <div class="csy-status-time"><span class="csy-st-clock"></span></div>
+                        <div class="csy-dynamic-island">
+                            <span class="csy-island-camera"></span>
+                            <span class="csy-island-sensor"></span>
+                            <span class="csy-island-content"><span class="csy-island-dot"></span><span class="csy-island-text">CSY-OS</span></span>
+                        </div>
+                        <div class="csy-status-icons">
+                            <span class="csy-icon-signal">●●●</span>
+                            <span class="csy-icon-wifi">5G</span>
+                            <span class="csy-icon-battery"><i class="csy-battery-level"></i></span>
+                        </div>
+                    </div>
+
+                    <div class="csy-screen-header">
+                        <span class="csy-st-char-pill"></span>
+                        <button type="button" class="csy-st-close-btn" title="收起小手机">✕</button>
+                    </div>
+
+                    <div class="csy-st-body"></div>
+                    <div class="csy-st-toast csy-st-hidden" role="status" aria-live="polite"></div>
+
+                    <!-- WeChat 4-Tab Bottom Dock -->
+                    <div class="csy-wechat-dock">
+                        <button type="button" data-nav="chat" class="csy-dock-btn">
+                            <svg class="csy-dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+                            <span>微信</span>
+                        </button>
+                        <button type="button" data-nav="contacts" class="csy-dock-btn">
+                            <svg class="csy-dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+                            <span>通讯录</span>
+                        </button>
+                        <button type="button" data-nav="home" class="csy-dock-btn">
+                            <svg class="csy-dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
+                            <span>发现</span>
+                        </button>
+                        <button type="button" data-nav="settings" class="csy-dock-btn">
+                            <svg class="csy-dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                            <span>我</span>
+                        </button>
+                    </div>
+
+                    <!-- iOS Bottom Home Indicator Bar -->
+                    <div class="csy-home-indicator"></div>
                 </div>
             </div>
         `;
@@ -94,7 +128,7 @@ export class PhoneUI {
 
         root.querySelector('.csy-st-backdrop').addEventListener('click', () => this.close());
         root.querySelector('.csy-st-close-btn').addEventListener('click', () => this.close());
-        root.querySelectorAll('.csy-st-dock button').forEach(btn => {
+        root.querySelectorAll('.csy-wechat-dock button').forEach(btn => {
             btn.addEventListener('click', () => {
                 this.currentApp = btn.dataset.nav;
                 this.render();
@@ -180,7 +214,7 @@ export class PhoneUI {
         pill.textContent = `${st.displayName || st.charState.name} · ${modeDot}`;
 
         // Active dock highlight
-        this.root.querySelectorAll('.csy-st-dock button').forEach(btn => {
+        this.root.querySelectorAll('.csy-wechat-dock button').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.nav === this.currentApp);
         });
 
@@ -216,68 +250,60 @@ export class PhoneUI {
             && st.baibai?.available && st.baibai?.chatMatched && !st.baibai.coverage.complete;
 
         container.innerHTML = `
-            <div class="csy-home">
-                <div class="csy-card csy-hero-card">
-                    <div class="csy-hero-row">
-                        <div class="csy-avatar">${(!st.activeContact && st.charState.avatarUrl) ? `<img src="${esc(st.charState.avatarUrl)}" alt="">` : (st.activeContact?.kind === 'group' ? '👥' : '🐱')}</div>
-                        <div class="csy-hero-meta">
-                            <div class="csy-hero-name">${esc(st.displayName || st.charState.name)}</div>
-                            <div class="csy-hero-sub">
-                                ${st.activeContact ? `酒馆卡：${esc(st.charState.name)}` : (st.scopeKey ? '已同步当前酒馆聊天' : '等待打开酒馆聊天')} · 线上消息 ${st.messages.length} 条
-                            </div>
-                        </div>
-                        <button type="button" class="csy-mini-btn" data-open="contacts" title="切换或添加联系人">👥 通讯录</button>
-                    </div>
-                    ${!apiReady ? `<div class="csy-banner csy-banner-warn">尚未配置小手机独立主 API，请先前往「设置」填写 Base URL、Key 和模型。</div>` : ''}
-                    ${coverageWarn ? `<div class="csy-banner csy-banner-info">柏宝书：${esc(coverageMessage(st.baibai))}。回复只参考可用摘要与已启用的近期原文。</div>` : ''}
-                </div>
-
-                <div class="csy-app-grid">
-                    <button type="button" class="csy-app-tile" data-open="contacts">
-                        <span class="csy-tile-ico" style="background:#dbeafe">👥</span>
-                        <span class="csy-tile-lbl">通讯录</span>
-                    </button>
-                    <button type="button" class="csy-app-tile" data-open="chat">
-                        <span class="csy-tile-ico" style="background:#dcfce7">💬</span>
-                        <span class="csy-tile-lbl">Message</span>
-                    </button>
-                    <button type="button" class="csy-app-tile" data-open="memory">
-                        <span class="csy-tile-ico" style="background:#ede9fe">🧠</span>
-                        <span class="csy-tile-lbl">记忆中心</span>
-                    </button>
-                    <button type="button" class="csy-app-tile" data-open="moments">
-                        <span class="csy-tile-ico" style="background:#ffe4e6">✨</span>
-                        <span class="csy-tile-lbl">朋友圈</span>
-                    </button>
-                    <button type="button" class="csy-app-tile" data-open="newspaper">
-                        <span class="csy-tile-ico" style="background:#fef3c7">📰</span>
-                        <span class="csy-tile-lbl">小报/梦境</span>
-                    </button>
-                    <button type="button" class="csy-app-tile" data-open="checkphone">
-                        <span class="csy-tile-ico" style="background:#e2e8f0">🔍</span>
-                        <span class="csy-tile-lbl">查手机</span>
-                    </button>
-                    <button type="button" class="csy-app-tile" data-open="diary">
-                        <span class="csy-tile-ico" style="background:#ffedd5">📖</span>
-                        <span class="csy-tile-lbl">交换日记</span>
-                    </button>
-                    <button type="button" class="csy-app-tile" data-open="sync">
-                        <span class="csy-tile-ico" style="background:#e0e7ff">⚡</span>
-                        <span class="csy-tile-lbl">神经链接</span>
-                    </button>
-                    <button type="button" class="csy-app-tile" data-open="settings">
-                        <span class="csy-tile-ico" style="background:#f1f5f9">⚙️</span>
-                        <span class="csy-tile-lbl">设置</span>
+            <div class="csy-wechat-discover">
+                <div class="csy-discover-group">
+                    <button type="button" class="csy-discover-row" data-open="moments">
+                        <span class="csy-discover-icon" style="background:#fa5151">✨</span>
+                        <span class="csy-discover-label">朋友圈</span>
+                        <span class="csy-discover-extra">${st.moments.length ? `<span class="csy-badge-dot"></span>` : ''}</span>
+                        <span class="csy-discover-arrow">›</span>
                     </button>
                 </div>
 
-                <div class="csy-card csy-sync-summary">
-                    <div class="csy-section-title">线上 / 线下边界状态</div>
-                    <div class="csy-kv"><span>线上记忆库</span><b>仅存小手机互动（${st.onlineMemories.length} 条）</b></div>
-                    <div class="csy-kv"><span>线下剧情来源</span><b>${st.effectiveOfflineMode === 'baibai' ? `柏宝书只读 (rev ${esc(st.baibai.revision ?? '-')})` : (st.effectiveOfflineMode === 'st_native' ? `酒馆原生楼层 (${st.recentStFloors.length} 楼 · 含 Regex)` : (st.effectiveOfflineMode === 'st_native_fallback' ? `未检测到柏宝书 → 已切为酒馆当前楼层 (${st.recentStFloors.length} 楼)` : (st.baibai?.available ? '柏宝书聊天未匹配' : '未启用线下上下文')))}</b></div>
-                    <div class="csy-kv"><span>酒馆世界书</span><b>${st.worldInfo.bookNames.length ? esc(st.worldInfo.bookNames.join('、')) : '当前无绑定世界书'}</b></div>
-                    <div class="csy-kv"><span>API 路由</span><b>独立主/副 API（不走酒馆内置）</b></div>
+                <div class="csy-discover-group">
+                    <button type="button" class="csy-discover-row" data-open="memory">
+                        <span class="csy-discover-icon" style="background:#576b95">🧠</span>
+                        <span class="csy-discover-label">记忆中心</span>
+                        <span class="csy-discover-extra">${st.onlineMemories.length ? `${st.onlineMemories.length}条` : ''}</span>
+                        <span class="csy-discover-arrow">›</span>
+                    </button>
+                    <button type="button" class="csy-discover-row" data-open="newspaper">
+                        <span class="csy-discover-icon" style="background:#f39c12">📰</span>
+                        <span class="csy-discover-label">小报 / 清醒梦</span>
+                        <span class="csy-discover-extra">${st.newspapers.length ? `${st.newspapers.length}期` : ''}</span>
+                        <span class="csy-discover-arrow">›</span>
+                    </button>
+                    <button type="button" class="csy-discover-row" data-open="checkphone">
+                        <span class="csy-discover-icon" style="background:#07c160">🔍</span>
+                        <span class="csy-discover-label">查 TA 的手机</span>
+                        <span class="csy-discover-extra">虚构片段</span>
+                        <span class="csy-discover-arrow">›</span>
+                    </button>
+                    <button type="button" class="csy-discover-row" data-open="diary">
+                        <span class="csy-discover-icon" style="background:#e86482">📖</span>
+                        <span class="csy-discover-label">交换日记</span>
+                        <span class="csy-discover-extra">${st.diaries.length ? `${st.diaries.length}篇` : ''}</span>
+                        <span class="csy-discover-arrow">›</span>
+                    </button>
                 </div>
+
+                <div class="csy-discover-group">
+                    <button type="button" class="csy-discover-row" data-open="sync">
+                        <span class="csy-discover-icon" style="background:#2f8cff">⚡</span>
+                        <span class="csy-discover-label">神经链接 · 宿主状态</span>
+                        <span class="csy-discover-extra">${st.effectiveOfflineMode === 'baibai' ? '柏宝书' : '原生楼层'}</span>
+                        <span class="csy-discover-arrow">›</span>
+                    </button>
+                    <button type="button" class="csy-discover-row" data-open="contacts">
+                        <span class="csy-discover-icon" style="background:#10aeff">👥</span>
+                        <span class="csy-discover-label">通讯录管理</span>
+                        <span class="csy-discover-extra">${st.contacts.length}位联系人</span>
+                        <span class="csy-discover-arrow">›</span>
+                    </button>
+                </div>
+
+                ${!apiReady ? `<div class="csy-wechat-notice">尚未配置独立主 API，请在「我」中填写接口地址。</div>` : ''}
+                ${coverageWarn ? `<div class="csy-wechat-notice">柏宝书：${esc(coverageMessage(st.baibai))}</div>` : ''}
             </div>
         `;
 
@@ -439,28 +465,40 @@ export class PhoneUI {
                 ${isNativeGroup ? `<label class="csy-speaker">下一位发言 <select id="csy-speaker">${st.charState.groupMembers.filter(m => !m.disabled).map(m => `<option value="${esc(m.avatar)}" ${this.speaker === m.avatar ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>` : ''}
                 <div class="csy-chat-list" id="csy-chat-list">
                     ${st.messages.length === 0 ? `<div class="csy-empty">这里只记录你和 ${esc(st.displayName || st.charState.name)} 在手机上的线上消息。<br>发一句话，然后点右上角 ⚡ 让 TA 回复（TA 会只读记得你们刚才在酒馆线下的经历）喵~</div>` : ''}
-                    ${st.messages.map(m => `
-                        <div class="csy-msg-row ${m.role === 'user' ? 'is-user' : 'is-char'}" data-msgid="${esc(m.id)}">
-                            <div class="csy-bubble" ${m.role === 'user' ? `style="background:${esc(bubbleColor)};color:#fff"` : ''}>
-                                ${m.type === 'transfer' ? `<div class="csy-tag-badge">💸 转账</div>` : ''}
-                                ${m.type === 'poke' ? `<div class="csy-tag-badge">👋 拍了拍</div>` : ''}
-                                ${showGroupSpeaker && m.role === 'assistant' ? `<b>${esc(m.meta?.speakerName || st.displayName || st.charState.name)}</b>` : ''}
-                                <div class="csy-bubble-text">${esc(m.content).replace(/\n/g, '<br>')}</div>
-                                <div class="csy-bubble-foot">
-                                    <span>${fmtTime(m.createdAt)}</span>
-                                    ${m.role === 'assistant' && st.settings.ttsApi.enabled ? `<button type="button" data-speak="${esc(m.id)}" aria-label="朗读角色消息" ${st.busy ? 'disabled' : ''}>🔊</button>` : ''}
-                                    <button type="button" class="csy-msg-del" data-del-msg="${esc(m.id)}" title="删除">×</button>
-                                </div>
+                    ${st.messages.map(m => {
+                        const isUser = m.role === 'user';
+                        const avatarSrc = isUser
+                            ? (st.userPersona?.avatarUrl || '')
+                            : (st.activeContact?.avatarUrl || st.charState.avatarUrl || '');
+                        const avatarLetter = (isUser ? (st.userPersona?.name || '我') : (m.meta?.speakerName || st.displayName || st.charState.name)).slice(0, 1);
+
+                        return `
+                        <div class="csy-msg-row ${isUser ? 'is-user' : 'is-char'}" data-msgid="${esc(m.id)}">
+                            <div class="csy-msg-avatar">
+                                ${avatarSrc ? `<img src="${esc(avatarSrc)}" alt="">` : `<span>${esc(avatarLetter)}</span>`}
                             </div>
-                            ${m.innerVoice ? `<details class="csy-inner-voice"><summary>💭 心声</summary><div>${esc(m.innerVoice)}</div></details>` : ''}
+                            <div class="csy-msg-content-col">
+                                ${showGroupSpeaker && !isUser ? `<span class="csy-msg-sender-name">${esc(m.meta?.speakerName || st.displayName || st.charState.name)}</span>` : ''}
+                                <div class="csy-bubble" ${isUser ? (bubbleColor ? `style="background:${esc(bubbleColor)}"` : '') : ''}>
+                                    ${m.type === 'transfer' ? `<div class="csy-tag-badge">💸 转账</div>` : ''}
+                                    ${m.type === 'poke' ? `<div class="csy-tag-badge">👋 拍了拍</div>` : ''}
+                                    <div class="csy-bubble-text">${esc(m.content).replace(/\n/g, '<br>')}</div>
+                                    <div class="csy-bubble-foot">
+                                        <span>${fmtTime(m.createdAt)}</span>
+                                        ${!isUser && st.settings.ttsApi.enabled ? `<button type="button" data-speak="${esc(m.id)}" aria-label="朗读角色消息" ${st.busy ? 'disabled' : ''}>🔊</button>` : ''}
+                                        <button type="button" class="csy-msg-del" data-del-msg="${esc(m.id)}" title="删除">×</button>
+                                    </div>
+                                </div>
+                                ${m.innerVoice ? `<details class="csy-inner-voice"><summary>💭 心声</summary><div>${esc(m.innerVoice)}</div></details>` : ''}
+                            </div>
                         </div>
-                    `).join('')}
+                    `;}).join('')}
                     ${st.busy ? `<div class="csy-busy-pill">${esc(st.busyLabel || '处理中...')}</div>` : ''}
                 </div>
                 <div class="csy-chat-inputbar">
                     <button type="button" class="csy-mini-btn" id="csy-btn-poke" title="拍一拍">👋</button>
                     <button type="button" class="csy-mini-btn" id="csy-btn-transfer" title="模拟转账">💸</button>
-                    <textarea id="csy-chat-input" rows="1" placeholder="发条手机消息..."></textarea>
+                    <textarea id="csy-chat-input" rows="1" placeholder="发条微信消息..."></textarea>
                     <button type="button" class="csy-send-btn" id="csy-btn-send">发送</button>
                 </div>
             </div>
@@ -630,37 +668,71 @@ export class PhoneUI {
     }
 
     renderMoments(container, st) {
+        const coverImg = '/images/flower-splash-bg.jpg';
+        const nickname = esc(st.userPersona?.name || '我');
+        const userAvatar = st.userPersona?.avatarUrl || '';
+
         container.innerHTML = `
-            <div class="csy-page">
-                <div class="csy-app-header">
+            <div class="csy-page csy-moments-page">
+                <div class="csy-app-header csy-moments-header">
                     <button type="button" class="csy-back-btn" data-back="home">‹</button>
                     <div class="csy-header-title">朋友圈</div>
-                    <button type="button" class="csy-text-btn" id="csy-mom-gen" ${st.busy ? 'disabled' : ''}>✨ 刷动态</button>
+                    <button type="button" class="csy-camera-btn" id="csy-mom-gen" title="发布新动态" ${st.busy ? 'disabled' : ''}>📷</button>
                 </div>
-                <div class="csy-scroll">
-                    ${st.busy ? `<div class="csy-busy-pill">${esc(st.busyLabel)}</div>` : ''}
-                    ${st.moments.length === 0 ? `<div class="csy-empty">点右上角「刷动态」，让 ${esc(st.charState.name)} 结合线上和线下近况发一条朋友圈喵~</div>` : ''}
-                    ${st.moments.map(m => `
-                        <div class="csy-card">
-                            <div class="csy-card-head">
-                                <b>${esc(m.authorName || st.charState.name)}</b>
-                                <span class="csy-chip">${fmtTime(m.createdAt)} ${m.mood ? `· ${esc(m.mood)}` : ''}</span>
-                            </div>
-                            <div class="csy-card-text">${esc(m.content)}</div>
-                            ${m.location ? `<div class="csy-hint">📍 ${esc(m.location)}</div>` : ''}
-                            <div class="csy-card-foot">
-                                <button type="button" class="csy-mini-btn" data-like-mom="${esc(m.id)}">${m.liked ? '❤️ 已赞' : '🤍 赞'}</button>
-                                <button type="button" class="csy-danger-link" data-del-mom="${esc(m.id)}">删除</button>
-                            </div>
-                            <div class="csy-comments">
-                                ${(m.comments || []).map(c => `<div class="csy-comment-line"><b>${esc(c.author)}：</b>${esc(c.text)}</div>`).join('')}
-                                <div class="csy-comment-input">
-                                    <input data-comment-input="${esc(m.id)}" placeholder="写条评论...">
-                                    <button type="button" data-comment-send="${esc(m.id)}">回复</button>
-                                </div>
+                <div class="csy-scroll csy-moments-scroll">
+                    <!-- Moments WeChat Header Cover -->
+                    <div class="csy-moments-cover">
+                        <div class="csy-moments-cover-bg"></div>
+                        <div class="csy-moments-profile">
+                            <span class="csy-moments-name">${nickname}</span>
+                            <div class="csy-moments-avatar">
+                                ${userAvatar ? `<img src="${esc(userAvatar)}" alt="">` : `<span>${nickname.slice(0, 1)}</span>`}
                             </div>
                         </div>
-                    `).join('')}
+                    </div>
+
+                    ${st.busy ? `<div class="csy-busy-pill" style="margin:20px auto 0">${esc(st.busyLabel)}</div>` : ''}
+                    <div class="csy-moments-feed">
+                        ${st.moments.length === 0 ? `<div class="csy-empty">点右上角 📷 相机，让 ${esc(st.displayName || st.charState.name)} 发一条朋友圈动态喵~</div>` : ''}
+                        ${st.moments.map(m => {
+                            const authorAvatar = (m.authorName === st.charState.name ? st.charState.avatarUrl : '') || '';
+                            const authorLetter = (m.authorName || '友').slice(0, 1);
+                            return `
+                            <div class="csy-moment-item">
+                                <div class="csy-moment-avatar">
+                                    ${authorAvatar ? `<img src="${esc(authorAvatar)}" alt="">` : `<span>${esc(authorLetter)}</span>`}
+                                </div>
+                                <div class="csy-moment-main">
+                                    <div class="csy-moment-author">${esc(m.authorName || st.charState.name)}</div>
+                                    <div class="csy-moment-text">${esc(m.content)}</div>
+                                    ${m.location ? `<div class="csy-moment-location">📍 ${esc(m.location)}</div>` : ''}
+                                    <div class="csy-moment-foot">
+                                        <span class="csy-moment-time">${fmtTime(m.createdAt)} ${m.mood ? `· ${esc(m.mood)}` : ''}</span>
+                                        <div class="csy-moment-actions">
+                                            <button type="button" class="csy-moment-pop-btn" data-like-mom="${esc(m.id)}">${m.liked ? '❤️ 已赞' : '🤍 赞'}</button>
+                                            <button type="button" class="csy-danger-link" data-del-mom="${esc(m.id)}">删除</button>
+                                        </div>
+                                    </div>
+                                    <div class="csy-moment-bubble-box">
+                                        ${(m.comments || []).length > 0 ? `
+                                            <div class="csy-moment-comments">
+                                                ${(m.comments || []).map(c => `
+                                                    <div class="csy-comment-row">
+                                                        <span class="csy-comment-author">${esc(c.author)}:</span>
+                                                        <span class="csy-comment-text">${esc(c.text)}</span>
+                                                    </div>
+                                                `).join('')}
+                                            </div>
+                                        ` : ''}
+                                        <div class="csy-comment-input-bar">
+                                            <input data-comment-input="${esc(m.id)}" placeholder="评论...">
+                                            <button type="button" data-comment-send="${esc(m.id)}">发送</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        `;}).join('')}
+                    </div>
                 </div>
             </div>
         `;
@@ -880,98 +952,117 @@ export class PhoneUI {
 
     renderSettings(container, st) {
         const s = st.settings;
+        const userName = esc(st.userPersona?.name || '我');
+        const userAvatar = st.userPersona?.avatarUrl || '';
+
         container.innerHTML = `
-            <div class="csy-page">
+            <div class="csy-page csy-me-page">
                 <div class="csy-app-header">
                     <button type="button" class="csy-back-btn" data-back="home">‹</button>
-                    <div class="csy-header-title">独立设置（不走酒馆 API）</div>
+                    <div class="csy-header-title">我与设置</div>
                     <button type="button" class="csy-text-btn" id="csy-set-save">保存</button>
                 </div>
-                <div class="csy-scroll">
-                    <div class="csy-card">
-                        <div class="csy-section-title">🔌 主 API（线上聊天与交换日记）</div>
-                        <label class="csy-label">Base URL（OpenAI 兼容地址）</label>
-                        <input id="s-main-url" value="${esc(s.mainApi.baseUrl)}" placeholder="https://api.openai.com/v1">
-                        <label class="csy-label">API Key</label>
-                        <input id="s-main-key" type="password" autocomplete="off" aria-label="主 API Key">
-                        <label class="csy-label">模型名称</label>
-                        <input id="s-main-model" value="${esc(s.mainApi.model)}" placeholder="gpt-4o-mini / claude-3-5-sonnet...">
-                        <div class="csy-row-2">
-                            <div><label class="csy-label">Temperature</label><input id="s-main-temp" type="number" step="0.05" value="${esc(s.mainApi.temperature)}"></div>
-                            <div><label class="csy-label">Max Tokens</label><input id="s-main-max" type="number" step="128" value="${esc(s.mainApi.maxTokens)}"></div>
+                <div class="csy-scroll csy-me-scroll">
+                    <!-- User Profile Card (iOS / WeChat Style) -->
+                    <div class="csy-me-card">
+                        <div class="csy-me-avatar">
+                            ${userAvatar ? `<img src="${esc(userAvatar)}" alt="">` : `<span>${userName.slice(0, 1)}</span>`}
                         </div>
-                        <div class="csy-btn-row">
-                            <button type="button" class="csy-mini-btn" id="btn-test-main">测试主 API</button>
-                            <button type="button" class="csy-mini-btn" id="btn-models-main">拉取模型</button>
+                        <div class="csy-me-info">
+                            <div class="csy-me-name">${userName}</div>
+                            <div class="csy-me-sub">当前酒馆 Persona · ID: ${esc(st.userPersona?.personaKey || '默认')}</div>
                         </div>
                     </div>
 
-                    <div class="csy-card">
-                        <div class="csy-section-title">⚡ 副 API（心声 / 记忆归档 / 朋友圈 / 小报 / 查手机）</div>
-                        <label class="csy-label">Base URL</label>
-                        <input id="s-sub-url" value="${esc(s.subApi.baseUrl)}" placeholder="留空则按下方开关决定是否回退主 API">
-                        <label class="csy-label">API Key</label>
-                        <input id="s-sub-key" type="password" autocomplete="off" aria-label="副 API Key">
-                        <label class="csy-label">模型名称</label>
-                        <input id="s-sub-model" value="${esc(s.subApi.model)}" placeholder="轻量快速模型名">
-                        <div class="csy-row-2">
-                            <label>Temperature<input id="s-sub-temp" type="number" min="0" max="2" step="0.05" value="${esc(s.subApi.temperature)}"></label>
-                            <label>Max tokens<input id="s-sub-max" type="number" min="1" value="${esc(s.subApi.maxTokens)}"></label>
+                    <div class="csy-settings-group">
+                        <div class="csy-group-title">独立模型引擎（不走酒馆内置）</div>
+                        <div class="csy-card">
+                            <div class="csy-section-title">🔌 主 API（线上聊天与交换日记）</div>
+                            <label class="csy-label">Base URL（OpenAI 兼容地址）</label>
+                            <input id="s-main-url" value="${esc(s.mainApi.baseUrl)}" placeholder="https://api.openai.com/v1">
+                            <label class="csy-label">API Key</label>
+                            <input id="s-main-key" type="password" autocomplete="off" aria-label="主 API Key">
+                            <label class="csy-label">模型名称</label>
+                            <input id="s-main-model" value="${esc(s.mainApi.model)}" placeholder="gpt-4o-mini / claude-3-5-sonnet...">
+                            <div class="csy-row-2">
+                                <div><label class="csy-label">Temperature</label><input id="s-main-temp" type="number" step="0.05" value="${esc(s.mainApi.temperature)}"></div>
+                                <div><label class="csy-label">Max Tokens</label><input id="s-main-max" type="number" step="128" value="${esc(s.mainApi.maxTokens)}"></div>
+                            </div>
+                            <div class="csy-btn-row">
+                                <button type="button" class="csy-mini-btn" id="btn-test-main">测试主 API</button>
+                                <button type="button" class="csy-mini-btn" id="btn-models-main">拉取模型</button>
+                            </div>
                         </div>
-                        <label class="csy-check"><input id="s-sub-fallback" type="checkbox" ${s.subApi.fallbackToMain !== false ? 'checked' : ''}> 副 API 未填时允许回退到主 API</label>
-                        <div class="csy-btn-row">
-                            <button type="button" class="csy-mini-btn" id="btn-test-sub">测试副 API</button>
-                            <button type="button" class="csy-mini-btn" id="btn-models-sub">拉取模型</button>
+
+                        <div class="csy-card">
+                            <div class="csy-section-title">⚡ 副 API（心声 / 记忆归档 / 朋友圈 / 小报 / 查手机）</div>
+                            <label class="csy-label">Base URL</label>
+                            <input id="s-sub-url" value="${esc(s.subApi.baseUrl)}" placeholder="留空则按下方开关决定是否回退主 API">
+                            <label class="csy-label">API Key</label>
+                            <input id="s-sub-key" type="password" autocomplete="off" aria-label="副 API Key">
+                            <label class="csy-label">模型名称</label>
+                            <input id="s-sub-model" value="${esc(s.subApi.model)}" placeholder="轻量快速模型名">
+                            <div class="csy-row-2">
+                                <label>Temperature<input id="s-sub-temp" type="number" min="0" max="2" step="0.05" value="${esc(s.subApi.temperature)}"></label>
+                                <label>Max tokens<input id="s-sub-max" type="number" min="1" value="${esc(s.subApi.maxTokens)}"></label>
+                            </div>
+                            <label class="csy-check"><input id="s-sub-fallback" type="checkbox" ${s.subApi.fallbackToMain !== false ? 'checked' : ''}> 副 API 未填时允许回退到主 API</label>
+                            <div class="csy-btn-row">
+                                <button type="button" class="csy-mini-btn" id="btn-test-sub">测试副 API</button>
+                                <button type="button" class="csy-mini-btn" id="btn-models-sub">拉取模型</button>
+                            </div>
+                        </div>
+
+                        <div class="csy-card">
+                            <div class="csy-section-title">🧬 Embedding 向量与 🔊 语音合成</div>
+                            <label class="csy-check"><input id="s-emb-en" type="checkbox" ${s.embeddingApi.enabled ? 'checked' : ''}> 启用线上记忆向量化</label>
+                            <input id="s-emb-url" value="${esc(s.embeddingApi.baseUrl)}" placeholder="Embedding Base URL">
+                            <input id="s-emb-key" type="password" autocomplete="off" placeholder="Embedding API Key" style="margin-top:6px">
+                            <input id="s-emb-model" value="${esc(s.embeddingApi.model)}" placeholder="text-embedding-3-small" style="margin-top:6px">
+
+                            <div style="margin-top:14px;border-top:1px dashed #e2e8f0;padding-top:10px">
+                                <label class="csy-check"><input id="s-tts-en" type="checkbox" ${s.ttsApi.enabled ? 'checked' : ''}> 启用语音朗读 (TTS)</label>
+                                <input id="s-tts-url" value="${esc(s.ttsApi.baseUrl)}" placeholder="TTS Base URL">
+                                <input id="s-tts-key" type="password" autocomplete="off" placeholder="TTS Key" style="margin-top:6px">
+                                <div class="csy-row-2" style="margin-top:6px">
+                                    <input id="s-tts-model" value="${esc(s.ttsApi.model)}" placeholder="tts-1">
+                                    <input id="s-tts-voice" value="${esc(s.ttsApi.voice)}" placeholder="alloy">
+                                </div>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="csy-card">
-                        <div class="csy-section-title">🧬 Embedding API（可选 · 线上向量记忆检索）</div>
-                        <label class="csy-check"><input id="s-emb-en" type="checkbox" ${s.embeddingApi.enabled ? 'checked' : ''}> 启用线上记忆向量化</label>
-                        <label class="csy-label">Base URL</label>
-                        <input id="s-emb-url" value="${esc(s.embeddingApi.baseUrl)}" placeholder="https://api.openai.com/v1">
-                        <label class="csy-label">API Key</label>
-                        <input id="s-emb-key" type="password" autocomplete="off" aria-label="Embedding API Key">
-                        <label class="csy-label">Embedding 模型</label>
-                        <input id="s-emb-model" value="${esc(s.embeddingApi.model)}">
-                    </div>
-
-                    <div class="csy-card">
-                        <div class="csy-section-title">🔊 独立语音 API（可选，点角色消息的喇叭朗读）</div>
-                        <label class="csy-check"><input id="s-tts-en" type="checkbox" ${s.ttsApi.enabled ? 'checked' : ''}> 启用 OpenAI 兼容语音合成</label>
-                        <label>Base URL<input id="s-tts-url" value="${esc(s.ttsApi.baseUrl)}"></label>
-                        <label>API Key<input id="s-tts-key" type="password" autocomplete="off"></label>
-                        <label>模型<input id="s-tts-model" value="${esc(s.ttsApi.model)}"></label>
-                        <label>默认声线<input id="s-tts-voice" value="${esc(s.ttsApi.voice)}" placeholder="alloy"></label>
-                    </div>
-                    <div class="csy-card">
-                        <div class="csy-section-title">🔗 同步与交互开关</div>
-                        <div class="csy-hint">生成时，勾选的剧情、角色资料以及关联的线上对话会发送到你填写的模型服务。归档只发送线上对话；朗读只发送选中的角色消息。不使用酒馆生成接口。</div>
-                        <label class="csy-label" for="s-sync-source">线下剧情来源</label>
-                        <select id="s-sync-source">
-                            <option value="baibai" ${(s.sync.offlineSource || 'baibai') === 'baibai' ? 'selected' : ''}>柏宝书（未开启时自动改发酒馆当前楼层）</option>
-                            <option value="st_native" ${s.sync.offlineSource === 'st_native' ? 'selected' : ''}>酒馆原生上下文（可见楼层 + Regex）</option>
-                        </select>
-                        <label class="csy-check"><input id="s-sync-wi" type="checkbox" ${s.sync.includeStWorldInfo ? 'checked' : ''}> 自动读取酒馆世界书</label>
-                        <label class="csy-check"><input id="s-sync-bbs" type="checkbox" ${s.sync.includeBaiBaiBook ? 'checked' : ''}> 启用柏宝书线下记忆（选「柏宝书」时生效）</label>
-                        <label class="csy-check"><input id="s-sync-floors" type="checkbox" ${s.sync.includeStRecentFloors ? 'checked' : ''}> 附带酒馆当前可见楼层（隐藏楼层不发送）</label>
-                        <label class="csy-check"><input id="s-sync-regex" type="checkbox" ${s.sync.applyStRegex !== false ? 'checked' : ''}> 套用酒馆 Regex（被 Regex 剪走的内容不发送）</label>
-                        <label class="csy-check"><input id="s-beh-auto" type="checkbox" ${s.behavior.autoReplyOnSend ? 'checked' : ''}> 发送消息后自动触发回复（关闭则点 ⚡ 回复）</label>
-                        <label class="csy-check"><input id="s-beh-iv" type="checkbox" ${s.behavior.enableInnerVoice ? 'checked' : ''}> 回复后用副 API 生成「心声」</label>
-                        <div class="csy-row-2">
-                            <div><label class="csy-label">酒馆楼层数</label><input id="s-sync-floor-cnt" type="number" min="0" max="30" value="${esc(s.sync.stRecentFloorsCount)}"></div>
-                            <div><label class="csy-label">线上上下文条数</label><input id="s-sync-ctx-cnt" type="number" min="4" max="100" value="${esc(s.sync.onlineContextCount)}"></div>
+                    <div class="csy-settings-group">
+                        <div class="csy-group-title">同步与交互偏好</div>
+                        <div class="csy-card">
+                            <label class="csy-label" for="s-sync-source">线下剧情来源</label>
+                            <select id="s-sync-source">
+                                <option value="baibai" ${(s.sync.offlineSource || 'baibai') === 'baibai' ? 'selected' : ''}>柏宝书（未开启时自动改发酒馆当前楼层）</option>
+                                <option value="st_native" ${s.sync.offlineSource === 'st_native' ? 'selected' : ''}>酒馆原生上下文（可见楼层 + Regex）</option>
+                            </select>
+                            <label class="csy-check"><input id="s-sync-wi" type="checkbox" ${s.sync.includeStWorldInfo ? 'checked' : ''}> 自动读取酒馆世界书</label>
+                            <label class="csy-check"><input id="s-sync-bbs" type="checkbox" ${s.sync.includeBaiBaiBook ? 'checked' : ''}> 启用柏宝书线下记忆</label>
+                            <label class="csy-check"><input id="s-sync-floors" type="checkbox" ${s.sync.includeStRecentFloors ? 'checked' : ''}> 附带酒馆当前可见楼层</label>
+                            <label class="csy-check"><input id="s-sync-regex" type="checkbox" ${s.sync.applyStRegex !== false ? 'checked' : ''}> 套用酒馆 Regex 过滤</label>
+                            <label class="csy-check"><input id="s-beh-auto" type="checkbox" ${s.behavior.autoReplyOnSend ? 'checked' : ''}> 发送消息后自动触发回复</label>
+                            <label class="csy-check"><input id="s-beh-iv" type="checkbox" ${s.behavior.enableInnerVoice ? 'checked' : ''}> 回复后用副 API 生成心声</label>
+                            <div class="csy-row-2">
+                                <div><label class="csy-label">酒馆楼层数</label><input id="s-sync-floor-cnt" type="number" min="0" max="30" value="${esc(s.sync.stRecentFloorsCount)}"></div>
+                                <div><label class="csy-label">线上上下文条数</label><input id="s-sync-ctx-cnt" type="number" min="4" max="100" value="${esc(s.sync.onlineContextCount)}"></div>
+                            </div>
                         </div>
                     </div>
 
-                    <div class="csy-card">
-                        <div class="csy-section-title">💾 数据备份（仅小手机数据）</div>
-                        <div class="csy-btn-row">
-                            <button type="button" class="csy-mini-btn" id="btn-export-json">导出备份 (脱敏)</button>
-                            <button type="button" class="csy-mini-btn" id="btn-import-json">导入备份</button>
-                            <button type="button" class="csy-danger-link" id="btn-clear-char" ${!st.scopeKey || st.busy ? 'disabled' : ''}>清空当前会话线上数据</button>
+                    <div class="csy-settings-group">
+                        <div class="csy-group-title">数据管理</div>
+                        <div class="csy-card">
+                            <div class="csy-btn-row">
+                                <button type="button" class="csy-mini-btn" id="btn-export-json">导出备份 (脱敏)</button>
+                                <button type="button" class="csy-mini-btn" id="btn-import-json">导入备份</button>
+                                <button type="button" class="csy-danger-link" id="btn-clear-char" ${!st.scopeKey || st.busy ? 'disabled' : ''}>清空当前对话数据</button>
+                            </div>
+                            <input type="file" id="csy-import-file" accept=".json" class="csy-st-hidden">
                         </div>
-                        <input type="file" id="csy-import-file" accept=".json" class="csy-st-hidden">
                     </div>
                 </div>
             </div>

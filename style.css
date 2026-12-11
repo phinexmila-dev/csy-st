@@ -1,32 +1,36 @@
-/* CSY-ST Scoped Styles — Mobile-first Phone Drawer inside SillyTavern */
+/* CSY-ST Phone Scoped Styles — CSY-OS Original Hardware & WeChat Visual Replica */
 
 .csy-st-hidden {
     display: none !important;
 }
 
+/* Floating Orb (iOS AssistiveTouch Style with Drag & Glow) */
 #csy-st-orb {
     position: fixed;
-    right: 16px;
-    bottom: 84px;
+    right: 18px;
+    bottom: 88px;
     z-index: 9998;
-    width: 48px;
-    height: 48px;
+    width: 52px;
+    height: 52px;
     border-radius: 999px;
-    border: 1px solid rgba(255, 255, 255, 0.35);
-    background: linear-gradient(135deg, #6366f1, #ec4899);
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    background: radial-gradient(circle at 30% 30%, #38bdf8, #2563eb 60%, #1e1b4b 100%);
     color: #fff;
-    font-size: 22px;
+    font-size: 24px;
     display: flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 8px 24px rgba(99, 102, 241, 0.4);
+    box-shadow: 0 10px 28px rgba(37, 99, 235, 0.42), inset 0 2px 4px rgba(255, 255, 255, 0.6);
     cursor: pointer;
-    transition: transform 0.16s ease;
+    transition: transform 0.16s cubic-bezier(0.2, 0.8, 0.2, 1);
     padding: 0;
+    touch-action: none;
+    -webkit-user-select: none;
+    user-select: none;
 }
 
 #csy-st-orb:active {
-    transform: scale(0.92);
+    transform: scale(0.9);
 }
 
 #csy-st-root {
@@ -36,61 +40,208 @@
     display: flex;
     justify-content: flex-end;
     align-items: center;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Microsoft YaHei", sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "PingFang SC", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
 }
 
 .csy-st-backdrop {
     position: absolute;
     inset: 0;
-    background: rgba(15, 23, 42, 0.45);
-    backdrop-filter: blur(3px);
+    background: rgba(10, 15, 29, 0.55);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    transition: opacity 0.25s ease;
 }
 
-.csy-st-phone {
+/* Hardware Phone Bezel (iPhone 16 Pro Style with Titanium Border & Shadow) */
+.csy-phone-bezel {
     position: relative;
     z-index: 1;
-    width: 390px;
-    max-width: 100vw;
-    height: min(86vh, 760px);
-    margin-right: 14px;
-    background: #f8fafc;
-    color: #0f172a;
-    border-radius: 28px;
-    box-shadow: 0 20px 60px rgba(15, 23, 42, 0.35);
+    width: 396px;
+    max-width: 96vw;
+    height: min(88vh, 792px);
+    margin-right: 20px;
+    padding: 10px;
+    background: linear-gradient(145deg, #2a2e39 0%, #171922 45%, #0f1118 100%);
+    border-radius: 48px;
+    box-shadow:
+        0 25px 70px rgba(0, 0, 0, 0.65),
+        0 10px 24px rgba(0, 0, 0, 0.4),
+        inset 0 1px 2px rgba(255, 255, 255, 0.25),
+        inset 0 -1px 2px rgba(0, 0, 0, 0.8);
     display: flex;
     flex-direction: column;
-    overflow: hidden;
-    border: 3px solid #1e293b;
+    box-sizing: border-box;
+    border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
 @media (max-width: 520px) {
-    .csy-st-phone {
+    .csy-phone-bezel {
         width: 100vw;
-        height: 92vh;
+        max-width: 100vw;
+        height: 100dvh;
         margin-right: 0;
-        border-radius: 20px 20px 0 0;
-        align-self: flex-end;
-        border-width: 0;
+        padding: 0;
+        border-radius: 0;
+        border: none;
+        box-shadow: none;
     }
 }
 
-.csy-st-statusbar {
+/* Inner Phone Screen (OLED Pure Black Edge with iOS 40px radius) */
+.csy-phone-screen {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    background: #ededed;
+    color: #111111;
+    border-radius: 38px;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.35);
+}
+
+@media (max-width: 520px) {
+    .csy-phone-screen {
+        border-radius: 0;
+    }
+}
+
+/* iOS Dynamic Island Status Bar */
+.csy-dynamic-island-row {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 10px 14px;
-    background: #ffffff;
-    border-bottom: 1px solid #e2e8f0;
-    font-size: 12px;
+    padding: 10px 18px 6px;
+    background: #f7f7f7;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    z-index: 10;
+}
+
+.csy-status-time {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: #111;
+}
+
+.csy-dynamic-island {
+    position: absolute;
+    left: 50%;
+    top: 7px;
+    transform: translateX(-50%);
+    width: 108px;
+    height: 25px;
+    background: #000;
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 9px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+
+.csy-island-camera {
+    width: 9px;
+    height: 9px;
+    background: #111827;
+    border-radius: 50%;
+    box-shadow: inset 0 0 2px #3b82f6;
+}
+
+.csy-island-sensor {
+    width: 4px;
+    height: 4px;
+    background: #1f2937;
+    border-radius: 50%;
+}
+
+.csy-island-content {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.csy-island-dot {
+    width: 5px;
+    height: 5px;
+    background: #10b981;
+    border-radius: 50%;
+    box-shadow: 0 0 6px #10b981;
+}
+
+.csy-island-text {
+    font-size: 8.5px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: 0.04em;
+}
+
+.csy-status-icons {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11px;
+    color: #111;
     font-weight: 600;
 }
 
+.csy-icon-signal {
+    font-size: 7px;
+    letter-spacing: 1px;
+    color: #111;
+}
+
+.csy-icon-battery {
+    display: inline-block;
+    width: 20px;
+    height: 10px;
+    border: 1.5px solid #111;
+    border-radius: 3px;
+    position: relative;
+    padding: 1px;
+    box-sizing: border-box;
+}
+
+.csy-icon-battery::after {
+    content: '';
+    position: absolute;
+    right: -3px;
+    top: 2px;
+    width: 1.5px;
+    height: 4px;
+    background: #111;
+    border-radius: 0 1px 1px 0;
+}
+
+.csy-battery-level {
+    display: block;
+    width: 78%;
+    height: 100%;
+    background: #111;
+    border-radius: 1px;
+}
+
+/* Secondary Sub-header with Character & Close */
+.csy-screen-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 14px 7px;
+    background: #f7f7f7;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+}
+
 .csy-st-char-pill {
-    background: #f1f5f9;
-    color: #334155;
+    background: #e9e9e9;
+    color: #4b5563;
     padding: 3px 10px;
     border-radius: 999px;
-    max-width: 220px;
+    font-size: 11px;
+    font-weight: 500;
+    max-width: 240px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -99,63 +250,87 @@
 .csy-st-close-btn {
     border: none;
     background: transparent;
-    color: #64748b;
+    color: #94a3b8;
     font-size: 16px;
     cursor: pointer;
     padding: 2px 6px;
+    border-radius: 6px;
 }
 
+.csy-st-close-btn:hover {
+    background: #e2e8f0;
+    color: #1e293b;
+}
+
+/* Screen Body */
 .csy-st-body {
     flex: 1;
+    min-height: 0;
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    background: #ededed;
 }
 
-.csy-st-dock {
+/* WeChat 4-Tab Bottom Dock */
+.csy-wechat-dock {
     display: grid;
     grid-template-columns: repeat(4, 1fr);
-    background: #ffffff;
-    border-top: 1px solid #e2e8f0;
-    padding: 6px 4px;
+    background: #f7f7f7;
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+    padding: 5px 0 2px;
+    flex-shrink: 0;
 }
 
-.csy-st-dock button {
+.csy-dock-btn {
     border: none;
     background: transparent;
-    color: #64748b;
+    color: #6f6f6f;
     display: flex;
     flex-direction: column;
     align-items: center;
     gap: 2px;
-    font-size: 16px;
     cursor: pointer;
-    padding: 4px 0;
+    padding: 3px 0;
+    transition: color 0.12s ease;
 }
 
-.csy-st-dock button span {
-    font-size: 11px;
+.csy-dock-btn span {
+    font-size: 10px;
+    font-weight: 500;
 }
 
-.csy-st-dock button.active {
-    color: #4f46e5;
-    font-weight: 700;
+.csy-dock-icon {
+    width: 21px;
+    height: 21px;
 }
 
-.csy-home, .csy-scroll {
+.csy-dock-btn.active {
+    color: #07c160;
+}
+
+.csy-dock-btn.active .csy-dock-icon {
+    stroke: #07c160;
+}
+
+/* iOS Home Indicator Bar */
+.csy-home-indicator {
+    width: 128px;
+    height: 4.5px;
+    background: #111827;
+    opacity: 0.35;
+    border-radius: 999px;
+    margin: 5px auto 4px;
+    flex-shrink: 0;
+}
+
+/* --- WeChat Chat View (yn / vn components in CSY-OS) --- */
+.csy-chat-wrap {
     flex: 1;
-    overflow-y: auto;
-    padding: 12px;
     display: flex;
     flex-direction: column;
-    gap: 10px;
-}
-
-.csy-page, .csy-chat-wrap {
-    flex: 1;
-    display: flex;
-    flex-direction: column;
-    overflow: hidden;
+    min-height: 0;
+    background: #ededed;
 }
 
 .csy-app-header {
@@ -163,301 +338,619 @@
     align-items: center;
     justify-content: space-between;
     padding: 8px 12px;
-    background: #ffffff;
-    border-bottom: 1px solid #e2e8f0;
+    background: #f7f7f7;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    flex-shrink: 0;
 }
 
 .csy-header-title {
-    font-weight: 700;
-    font-size: 14px;
-    color: #0f172a;
+    font-size: 15px;
+    font-weight: 600;
+    color: #111;
+    max-width: 190px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.csy-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
 }
 
 .csy-back-btn, .csy-text-btn, .csy-icon-btn {
     border: none;
     background: transparent;
-    color: #4f46e5;
-    font-weight: 600;
+    color: #111;
+    font-size: 14px;
     cursor: pointer;
-    font-size: 13px;
-    padding: 4px 8px;
+    padding: 4px 6px;
+    border-radius: 4px;
 }
 
 .csy-back-btn {
-    font-size: 22px;
+    font-size: 20px;
     line-height: 1;
+    font-weight: 300;
+}
+
+.csy-text-btn {
+    font-size: 13px;
+    font-weight: 500;
+    color: #07c160;
 }
 
 .csy-bolt-btn {
-    background: #fef3c7;
-    color: #b45309;
-    border-radius: 999px;
+    color: #f59e0b;
+    font-weight: 700;
 }
 
-.csy-card {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 16px;
-    padding: 12px;
+.csy-chat-list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 12px 10px;
     display: flex;
     flex-direction: column;
-    gap: 8px;
+    gap: 14px;
+    background: #ededed;
 }
 
-.csy-hero-row {
+/* Message Rows with Avatars & Speech Bubbles */
+.csy-msg-row {
     display: flex;
-    align-items: center;
-    gap: 10px;
+    gap: 8px;
+    max-width: 86%;
+    align-items: flex-start;
 }
 
-.csy-avatar {
-    width: 44px;
-    height: 44px;
-    border-radius: 14px;
+.csy-msg-row.is-user {
+    align-self: flex-end;
+    flex-direction: row-reverse;
+}
+
+.csy-msg-row.is-char {
+    align-self: flex-start;
+    flex-direction: row;
+}
+
+.csy-msg-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 4px;
     overflow: hidden;
-    background: #e0e7ff;
+    background: #d8d8d8;
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 22px;
-    flex-shrink: 0;
+    font-weight: 600;
+    font-size: 14px;
+    color: #555;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 
-.csy-avatar img {
+.csy-msg-avatar img {
     width: 100%;
     height: 100%;
     object-fit: cover;
 }
 
-.csy-hero-name {
-    font-weight: 700;
-    font-size: 15px;
-}
-
-.csy-hero-sub {
-    font-size: 12px;
-    color: #64748b;
-}
-
-.csy-app-grid {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 10px;
-    padding: 4px 0;
-}
-
-.csy-app-tile {
-    border: none;
-    background: transparent;
+.csy-msg-content-col {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 5px;
-    cursor: pointer;
-    padding: 4px;
+    min-width: 0;
 }
 
-.csy-tile-ico {
-    width: 48px;
-    height: 48px;
-    border-radius: 14px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 22px;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.08);
-}
-
-.csy-tile-lbl {
-    font-size: 11px;
-    color: #334155;
-    font-weight: 500;
-}
-
-.csy-section-title {
-    font-size: 12px;
-    font-weight: 700;
-    color: #475569;
-}
-
-.csy-kv {
-    display: flex;
-    justify-content: space-between;
-    font-size: 12px;
-    gap: 8px;
-}
-
-.csy-kv span {
-    color: #64748b;
-}
-
-.csy-banner {
-    font-size: 12px;
-    padding: 8px 10px;
-    border-radius: 10px;
-    line-height: 1.4;
-}
-
-.csy-banner-warn {
-    background: #fef3c7;
-    color: #92400e;
-}
-
-.csy-banner-info {
-    background: #e0f2fe;
-    color: #075985;
-}
-
-.csy-compact-banner {
-    margin: 6px 10px 0;
-    padding: 6px 10px;
-    font-size: 11px;
-}
-
-.csy-chat-list {
-    flex: 1;
-    overflow-y: auto;
-    padding: 12px;
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.csy-msg-row {
-    display: flex;
-    flex-direction: column;
-    max-width: 84%;
-}
-
-.csy-msg-row.is-user {
-    align-self: flex-end;
+.csy-msg-row.is-user .csy-msg-content-col {
     align-items: flex-end;
 }
 
-.csy-msg-row.is-char {
-    align-self: flex-start;
+.csy-msg-row.is-char .csy-msg-content-col {
     align-items: flex-start;
 }
 
+.csy-msg-sender-name {
+    font-size: 11px;
+    color: #7f7f7f;
+    margin-bottom: 3px;
+    padding-left: 2px;
+}
+
+/* WeChat Authentic Bubbles with Triangular Pointers */
 .csy-bubble {
-    background: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 16px;
-    padding: 9px 12px;
-    font-size: 13px;
-    line-height: 1.5;
+    position: relative;
+    padding: 9px 11px;
+    border-radius: 5px;
+    font-size: 14px;
+    line-height: 1.45;
     word-break: break-word;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+}
+
+.csy-msg-row.is-char .csy-bubble {
+    background: #ffffff;
+    color: #111111;
+}
+
+.csy-msg-row.is-char .csy-bubble::before {
+    content: '';
+    position: absolute;
+    left: -6px;
+    top: 13px;
+    width: 0;
+    height: 0;
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+    border-right: 6px solid #ffffff;
+}
+
+.csy-msg-row.is-user .csy-bubble {
+    background: #95ec69;
+    color: #111111;
+}
+
+.csy-msg-row.is-user .csy-bubble::before {
+    content: '';
+    position: absolute;
+    right: -6px;
+    top: 13px;
+    width: 0;
+    height: 0;
+    border-top: 5px solid transparent;
+    border-bottom: 5px solid transparent;
+    border-left: 6px solid #95ec69;
 }
 
 .csy-bubble-foot {
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    gap: 8px;
-    margin-top: 4px;
+    justify-content: flex-end;
+    gap: 6px;
     font-size: 10px;
-    opacity: 0.7;
+    color: rgba(0, 0, 0, 0.35);
+    margin-top: 4px;
 }
 
-.csy-msg-del {
+.csy-bubble-foot button {
     border: none;
     background: transparent;
-    color: inherit;
     cursor: pointer;
-    padding: 0 2px;
+    padding: 0;
+    opacity: 0.55;
 }
 
-.csy-inner-voice {
-    margin-top: 4px;
-    font-size: 11px;
-    color: #64748b;
-    background: #f1f5f9;
-    border-radius: 10px;
-    padding: 5px 8px;
-    max-width: 100%;
+.csy-bubble-foot button:hover {
+    opacity: 1;
 }
 
+/* Chat Input Bar (WeChat iOS Style) */
 .csy-chat-inputbar {
     display: flex;
     align-items: center;
     gap: 6px;
     padding: 8px 10px;
-    background: #ffffff;
-    border-top: 1px solid #e2e8f0;
+    background: #f7f7f7;
+    border-top: 1px solid rgba(0, 0, 0, 0.08);
+    flex-shrink: 0;
 }
 
 .csy-chat-inputbar textarea {
     flex: 1;
-    border: 1px solid #cbd5e1;
-    border-radius: 14px;
-    padding: 7px 10px;
-    font-size: 13px;
+    min-height: 36px;
+    max-height: 80px;
+    padding: 8px 10px;
+    border-radius: 5px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    background: #ffffff;
+    font-size: 14px;
+    line-height: 1.35;
     resize: none;
-    background: #f8fafc;
-    color: #0f172a;
+    color: #111;
+    box-sizing: border-box;
+    font-family: inherit;
 }
 
-.csy-send-btn, .csy-primary-btn {
+.csy-chat-inputbar textarea:focus {
+    outline: none;
+    border-color: #07c160;
+}
+
+.csy-send-btn {
     border: none;
-    background: #4f46e5;
+    background: #07c160;
     color: #fff;
-    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 500;
     padding: 7px 12px;
-    font-size: 12px;
-    font-weight: 600;
+    border-radius: 4px;
     cursor: pointer;
+    flex-shrink: 0;
 }
 
-.csy-mini-btn {
-    border: 1px solid #cbd5e1;
-    background: #ffffff;
-    color: #334155;
-    border-radius: 10px;
-    padding: 5px 9px;
-    font-size: 12px;
-    cursor: pointer;
+.csy-send-btn:active {
+    background: #06ad56;
 }
 
-.csy-tabs {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    background: #ffffff;
-    border-bottom: 1px solid #e2e8f0;
-}
-
-.csy-tabs button {
-    border: none;
-    background: transparent;
-    padding: 9px 6px;
-    font-size: 12px;
+/* Inner Voice Collapse */
+.csy-inner-voice {
+    margin-top: 4px;
+    font-size: 11px;
+    background: rgba(255, 255, 255, 0.7);
+    border-radius: 6px;
+    padding: 4px 8px;
     color: #64748b;
-    cursor: pointer;
-    border-bottom: 2px solid transparent;
+    border: 1px dashed rgba(0, 0, 0, 0.1);
 }
 
-.csy-tabs button.active {
-    color: #4f46e5;
+.csy-inner-voice summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+
+/* --- WeChat Discover Page (_n component) --- */
+.csy-wechat-discover {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 0;
+    background: #ededed;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.csy-discover-group {
+    background: #ffffff;
+    border-top: 1px solid rgba(0, 0, 0, 0.05);
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.csy-discover-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    text-align: left;
+    cursor: pointer;
+    color: #111;
+    box-sizing: border-box;
+    transition: background 0.1s ease;
+}
+
+.csy-discover-row:last-child {
+    border-bottom: none;
+}
+
+.csy-discover-row:active {
+    background: #f2f2f2;
+}
+
+.csy-discover-icon {
+    width: 24px;
+    height: 24px;
+    border-radius: 5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    color: #fff;
+    flex-shrink: 0;
+}
+
+.csy-discover-label {
+    flex: 1;
+    font-size: 15px;
+    font-weight: 500;
+}
+
+.csy-discover-extra {
+    font-size: 12px;
+    color: #8a8a8a;
+    display: flex;
+    align-items: center;
+}
+
+.csy-badge-dot {
+    width: 8px;
+    height: 8px;
+    background: #fa5151;
+    border-radius: 50%;
+}
+
+.csy-discover-arrow {
+    font-size: 16px;
+    color: #b2b2b2;
+    margin-left: 4px;
+}
+
+.csy-wechat-notice {
+    margin: 8px 16px;
+    padding: 8px 12px;
+    background: #fffbe8;
+    color: #b7791f;
+    border-radius: 6px;
+    font-size: 12px;
+    border: 1px solid #fde68a;
+}
+
+/* --- WeChat Moments Page (Sn component) --- */
+.csy-moments-page {
+    background: #ffffff;
+}
+
+.csy-moments-cover {
+    position: relative;
+    height: 160px;
+    background: #d8d8d8;
+    background-image: linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%);
+    margin-bottom: 24px;
+}
+
+.csy-moments-cover-bg {
+    width: 100%;
+    height: 100%;
+}
+
+.csy-moments-profile {
+    position: absolute;
+    right: 16px;
+    bottom: -18px;
+    display: flex;
+    align-items: flex-end;
+    gap: 10px;
+}
+
+.csy-moments-name {
+    font-size: 16px;
+    font-weight: 600;
+    color: #ffffff;
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
+    margin-bottom: 8px;
+}
+
+.csy-moments-avatar {
+    width: 60px;
+    height: 60px;
+    border-radius: 8px;
+    border: 2px solid #ffffff;
+    background: #f1f5f9;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    display: flex;
+    align-items: center;
+    justify-content: center;
     font-weight: 700;
-    border-bottom-color: #4f46e5;
+    font-size: 20px;
+    color: #64748b;
+}
+
+.csy-moments-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.csy-moments-feed {
+    padding: 0 16px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.csy-moment-item {
+    display: flex;
+    gap: 10px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.csy-moment-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #e2e8f0;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 600;
+    font-size: 14px;
+    color: #64748b;
+}
+
+.csy-moment-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.csy-moment-main {
+    flex: 1;
+    min-width: 0;
+}
+
+.csy-moment-author {
+    font-size: 15px;
+    font-weight: 600;
+    color: #576b95;
+    margin-bottom: 4px;
+}
+
+.csy-moment-text {
+    font-size: 14px;
+    line-height: 1.5;
+    color: #111;
+    margin-bottom: 6px;
+}
+
+.csy-moment-location {
+    font-size: 11px;
+    color: #576b95;
+    margin-bottom: 6px;
+}
+
+.csy-moment-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: #8a8a8a;
+}
+
+.csy-moment-bubble-box {
+    margin-top: 8px;
+    background: #f7f7f7;
+    border-radius: 4px;
+    padding: 6px 10px;
+    font-size: 13px;
+}
+
+.csy-moment-comments {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    padding-bottom: 6px;
+    margin-bottom: 6px;
+}
+
+.csy-comment-author {
+    color: #576b95;
+    font-weight: 600;
+}
+
+.csy-comment-input-bar {
+    display: flex;
+    gap: 6px;
+}
+
+.csy-comment-input-bar input {
+    flex: 1;
+    border: none;
+    background: #fff;
+    padding: 4px 8px;
+    border-radius: 3px;
+    font-size: 12px;
+}
+
+.csy-comment-input-bar button {
+    border: none;
+    background: #07c160;
+    color: #fff;
+    font-size: 11px;
+    padding: 4px 8px;
+    border-radius: 3px;
+    cursor: pointer;
+}
+
+/* --- "Me" / Settings Page (iOS / WeChat Style) --- */
+.csy-me-page {
+    background: #ededed;
+}
+
+.csy-me-card {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: #ffffff;
+    padding: 18px 16px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+}
+
+.csy-me-avatar {
+    width: 60px;
+    height: 60px;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #cbd5e1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    font-weight: 700;
+    color: #475569;
+}
+
+.csy-me-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.csy-me-name {
+    font-size: 18px;
+    font-weight: 600;
+    color: #111;
+}
+
+.csy-me-sub {
+    font-size: 12px;
+    color: #8a8a8a;
+    margin-top: 3px;
+}
+
+.csy-settings-group {
+    margin-bottom: 12px;
+}
+
+.csy-group-title {
+    font-size: 12px;
+    color: #8a8a8a;
+    padding: 0 16px 6px;
+    font-weight: 500;
+}
+
+/* Common Card & Form Styles */
+.csy-card {
+    background: #ffffff;
+    border-radius: 8px;
+    padding: 12px 14px;
+    margin: 0 12px 10px;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+}
+
+.csy-section-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #111;
+    margin-bottom: 8px;
 }
 
 .csy-label {
+    display: block;
     font-size: 11px;
-    color: #475569;
-    font-weight: 600;
-    margin-top: 2px;
+    color: #64748b;
+    margin: 8px 0 3px;
 }
 
-.csy-card input:not([type="checkbox"]):not([type="color"]),
+.csy-card input[type="text"],
+.csy-card input[type="password"],
+.csy-card input[type="number"],
+.csy-card select,
 .csy-card textarea {
     width: 100%;
+    padding: 7px 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 5px;
+    font-size: 13px;
+    color: #111;
     box-sizing: border-box;
-    border: 1px solid #cbd5e1;
-    border-radius: 10px;
-    padding: 7px 9px;
-    font-size: 12px;
-    background: #f8fafc;
-    color: #0f172a;
+    background: #fafafa;
+}
+
+.csy-card input:focus,
+.csy-card select:focus,
+.csy-card textarea:focus {
+    outline: none;
+    border-color: #07c160;
+    background: #fff;
 }
 
 .csy-check {
@@ -465,7 +958,9 @@
     align-items: center;
     gap: 6px;
     font-size: 12px;
-    color: #334155;
+    color: #374151;
+    margin: 6px 0;
+    cursor: pointer;
 }
 
 .csy-row-2 {
@@ -476,162 +971,82 @@
 
 .csy-btn-row {
     display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    align-items: center;
-}
-
-.csy-card-head, .csy-card-foot {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
     gap: 8px;
+    margin-top: 10px;
+}
+
+.csy-mini-btn {
+    border: 1px solid #d1d5db;
+    background: #f9fafb;
+    color: #374151;
     font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 4px;
+    cursor: pointer;
 }
 
-.csy-chip {
-    font-size: 11px;
-    color: #64748b;
-    background: #f1f5f9;
-    padding: 2px 7px;
-    border-radius: 999px;
+.csy-mini-btn:hover {
+    background: #f3f4f6;
 }
 
-.csy-card-text {
+.csy-primary-btn {
+    width: 100%;
+    border: none;
+    background: #07c160;
+    color: #fff;
     font-size: 13px;
-    line-height: 1.55;
-    color: #1e293b;
-}
-
-.csy-hint {
-    font-size: 11px;
-    color: #64748b;
-    line-height: 1.4;
-}
-
-.csy-pre {
-    background: #f1f5f9;
+    font-weight: 500;
     padding: 8px;
-    border-radius: 10px;
-    font-size: 11px;
-    white-space: pre-wrap;
-    word-break: break-word;
-    max-height: 220px;
-    overflow-y: auto;
-    margin: 0;
-}
-
-.csy-empty {
-    text-align: center;
-    color: #64748b;
-    font-size: 12px;
-    padding: 28px 16px;
-    line-height: 1.6;
-}
-
-.csy-busy-pill {
-    align-self: center;
-    font-size: 11px;
-    background: #e0e7ff;
-    color: #3730a3;
-    padding: 4px 12px;
-    border-radius: 999px;
+    border-radius: 5px;
+    cursor: pointer;
+    margin-top: 8px;
 }
 
 .csy-danger-link {
     border: none;
     background: transparent;
-    color: #dc2626;
-    font-size: 11px;
+    color: #fa5151;
+    font-size: 12px;
     cursor: pointer;
 }
 
-.csy-comments {
-    border-top: 1px dashed #e2e8f0;
-    padding-top: 6px;
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-}
-
-.csy-comment-line {
-    font-size: 12px;
-    color: #334155;
-}
-
-.csy-comment-input {
-    display: flex;
-    gap: 6px;
-    margin-top: 4px;
-}
-
-.csy-comment-input button {
-    border: none;
-    background: #4f46e5;
+.csy-busy-pill {
+    align-self: center;
+    background: rgba(0, 0, 0, 0.7);
     color: #fff;
-    border-radius: 8px;
-    padding: 4px 10px;
     font-size: 11px;
-    cursor: pointer;
-}
-
-.csy-diary-user {
-    background: #f1f5f9;
-    padding: 8px;
-    border-radius: 10px;
-    font-size: 12px;
-}
-
-.csy-diary-char {
-    background: #eef2ff;
-    padding: 8px;
-    border-radius: 10px;
-    font-size: 12px;
-}
-
-.csy-list {
-    margin: 0;
-    padding-left: 18px;
-    font-size: 12px;
-    line-height: 1.6;
+    padding: 4px 12px;
+    border-radius: 999px;
+    margin: 6px 0;
 }
 
 .csy-st-toast {
     position: absolute;
+    top: 50%;
     left: 50%;
-    bottom: 66px;
-    transform: translateX(-50%);
-    background: #0f172a;
+    transform: translate(-50%, -50%);
+    background: rgba(17, 24, 39, 0.88);
     color: #fff;
-    padding: 7px 14px;
-    border-radius: 999px;
-    font-size: 12px;
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.2);
-    max-width: 85%;
-    text-align: center;
-    z-index: 20;
+    padding: 10px 18px;
+    border-radius: 8px;
+    font-size: 13px;
+    z-index: 99;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+    pointer-events: none;
 }
 
 .csy-toast-error {
-    background: #dc2626;
+    background: rgba(220, 38, 38, 0.92);
 }
 
 .csy-toast-success {
-    background: #059669;
+    background: rgba(5, 150, 105, 0.92);
 }
 
-#csy-st-orb { touch-action: none; -webkit-user-select: none; user-select: none; }
-#csy-st-root .csy-speaker { display: flex; align-items: center; gap: .65rem; padding: .45rem .75rem; font-size: .8rem; }
-#csy-st-root .csy-speaker select { color: #0f172a; background: white; max-width: 65%; }
-#csy-st-root :focus-visible, #csy-st-orb:focus-visible { outline: 2px solid #4f46e5; outline-offset: -2px; }
-#csy-st-root button:disabled { opacity: .6; cursor: not-allowed; }
-#csy-st-root .csy-st-body, #csy-st-root .csy-scroll { min-height: 0; overscroll-behavior: contain; }
-#csy-st-root .csy-contact-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border: 1px solid #e2e8f0; border-radius: 10px; margin-top: 8px; background: #fff; }
-#csy-st-root .csy-contact-row.active { border-color: #6366f1; background: #eef2ff; }
-#csy-st-root .csy-contact-pick { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: transparent; border: none; text-align: left; cursor: pointer; padding: 0; color: inherit; }
-#csy-st-root .csy-grp-members { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
-@media (max-width: 520px) {
-  #csy-st-root .csy-st-phone { max-height: 100dvh; height: 94dvh; }
-  #csy-st-root .csy-st-dock { padding-bottom: max(6px, env(safe-area-inset-bottom)); }
-  #csy-st-root input:not([type=checkbox]), #csy-st-root textarea, #csy-st-root select { font-size: 16px; }
+.csy-empty {
+    text-align: center;
+    color: #94a3b8;
+    font-size: 13px;
+    padding: 30px 16px;
+    line-height: 1.6;
 }
