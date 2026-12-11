@@ -1,0 +1,9 @@
+{
+  "name": "csy-st",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test test/*.test.js" },
+  "engines": { "node": ">=22" },
+  "devDependencies": { "fake-indexeddb": "6.2.9", "linkedom": "0.18.15" }
+}

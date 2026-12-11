@@ -1,0 +1,226 @@
+/** Phone actions: take one immutable host/online snapshot, verify its identity across
+ * every async boundary, and always persist under the captured thread (never a live selection). */
+import * as db from './db.js';
+import { getSTContext, getActiveCharacterState, getActiveUserPersona, getActiveWorldInfoEntries, getRecentSTFloors } from './stBridge.js';
+import { readBaiBaiOfflineContext } from './baibaiBridge.js';
+import { chatCompletion, createEmbedding, createSpeech } from './apiClient.js';
+import * as prompt from './promptBuilder.js';
+
+const emptyOnline = () => ({ messages: [], onlineMemories: [], moments: [], diaries: [], newspapers: [], phoneChecks: [] });
+const noBook = () => ({ available: false, chatMatched: false, coverage: { complete: false, missingAiFloors: [] }, formattedContext: '' });
+const noWorld = () => ({ bookNames: [], entries: [] });
+const userName = s => s.settings.userExtras?.nicknameOverride?.trim() || s.userPersona.name || 'User';
+const changed = () => Object.assign(new Error('酒馆聊天、身份或当前剧情已切换；未把结果写入新会话。请重新操作。'), { code: 'CSY_CONTEXT_CHANGED' });
+export function makeScope(ch, persona) {
+    if (!ch?.connected || !ch.chatId || !ch.charKey || ['st_none', 'standalone_demo'].includes(ch.charKey)) return '';
+    return JSON.stringify([ch.charKey, String(ch.chatId), String(persona?.personaKey || persona?.name || 'User')]);
+}
+function hostIdentity() {
+    const charState = getActiveCharacterState();
+    const userPersona = getActiveUserPersona();
+    return { charState, userPersona, scopeKey: makeScope(charState, userPersona) };
+}
+function blank(id) {
+    return { ...id, ...emptyOnline(), charExtra: structuredClone(db.DEFAULT_CHAR_EXTRA), baibai: noBook(), worldInfo: noWorld(), recentStFloors: [] };
+}
+const floorSignature = list => JSON.stringify(list.map(f => [f.floor, f.name, f.text]));
+function asRecord(raw, fallback) {
+    const v = prompt.parseJsonSafe(raw, fallback);
+    return v && typeof v === 'object' && !Array.isArray(v) ? v : fallback;
+}
+
+export class PhoneController {
+    constructor({ fetchImpl = globalThis.fetch } = {}) {
+        this.fetchImpl = fetchImpl;
+        this.listeners = new Set();
+        this.ticket = 0;
+        this.epoch = 0;
+        this.active = null;
+        this.state = { ...blank(hostIdentity()), settings: structuredClone(db.DEFAULT_SETTINGS), busy: false, busyLabel: '' };
+    }
+    subscribe(fn) { this.listeners.add(fn); return () => this.listeners.delete(fn); }
+    emit() { for (const fn of this.listeners) fn(this.state); }
+    destroy() { this.active?.abort(); this.epoch++; this.ticket++; this.listeners.clear(); }
+    assertScope(key = this.state.scopeKey) {
+        if (!key) throw new Error('请先在酒馆打开一个角色或群组的聊天，再使用小手机。');
+        if (hostIdentity().scopeKey !== key) throw changed();
+        return key;
+    }
+    observeHost() {
+        const id = hostIdentity();
+        if (id.scopeKey !== this.state.scopeKey) {
+            this.ticket++; this.epoch++; this.active?.abort();
+            this.state = { ...this.state, ...blank(id) };
+            this.emit();
+        }
+    }
+    async snapshot(id, query, { offline = true } = {}) {
+        const settings = await db.getSettings();
+        const key = id.scopeKey;
+        if (hostIdentity().scopeKey !== key) throw changed();
+        if (!key) return { ...blank(id), settings };
+        const sync = settings.sync;
+        const recentStFloors = offline && sync.includeStRecentFloors ? getRecentSTFloors(sync.stRecentFloorsCount) : [];
+        const host = getSTContext();
+        const baibai = offline && sync.includeBaiBaiBook ? readBaiBaiOfflineContext(id.charState.chatId, {
+            expectedGroupId: id.charState.groupId || '', expectedCharacterName: id.charState.isGroup ? '' : host?.name2,
+            expectedChatLength: Array.isArray(host?.chat) ? host.chat.length : undefined,
+        }) : noBook();
+        const [charExtra, messages, onlineMemories, moments, diaries, newspapers, phoneChecks] = await Promise.all([
+            db.getCharExtra(id.charState.charKey), db.getMessages(key), db.getOnlineMemories(key), db.getMoments(key), db.getDiaries(key), db.getNewspapers(key), db.getPhoneChecks(key),
+        ]);
+        if (hostIdentity().scopeKey !== key) throw changed();
+        const search = [query ?? '', ...messages.slice(-4).map(m => m.content), ...recentStFloors.slice(-3).map(f => f.text)].join('\n').slice(-12000);
+        const worldInfo = offline && sync.includeStWorldInfo ? await getActiveWorldInfoEntries({ queryText: search }) : noWorld();
+        if (hostIdentity().scopeKey !== key) throw changed();
+        return { ...id, settings, charExtra, messages, onlineMemories, moments, diaries, newspapers, phoneChecks, recentStFloors, baibai, worldInfo };
+    }
+    async refreshAll() {
+        this.observeHost();
+        const t = ++this.ticket;
+        try {
+            const data = await this.snapshot(hostIdentity());
+            if (t === this.ticket) { this.state = { ...this.state, ...data }; this.emit(); }
+        } catch (e) { if (e.code !== 'CSY_CONTEXT_CHANGED') throw e; this.observeHost(); }
+        return this.state;
+    }
+    async run(label, query, work, { offline = true, key = this.state.scopeKey } = {}) {
+        this.assertScope(key);
+        if (this.active) throw new Error('小手机正在处理上一项操作，请稍候。');
+        const abort = new AbortController();
+        const epoch = this.epoch;
+        const id = hostIdentity();
+        this.active = abort;
+        this.state = { ...this.state, busy: true, busyLabel: label }; this.emit();
+        try {
+            const s = await this.snapshot(id, query, { offline });
+            const stamp = floorSignature(s.recentStFloors);
+            const guard = () => {
+                if (epoch !== this.epoch || abort.signal.aborted || hostIdentity().scopeKey !== key) throw changed();
+                if (offline && s.settings.sync.includeStRecentFloors && floorSignature(getRecentSTFloors(s.settings.sync.stRecentFloorsCount)) !== stamp) throw changed();
+            };
+            const guardedFetch = async (url, init = {}) => {
+                guard();
+                const signal = init.signal && typeof AbortSignal.any === 'function' ? AbortSignal.any([init.signal, abort.signal]) : (init.signal || abort.signal);
+                const response = await this.fetchImpl(url, { ...init, signal });
+                guard(); return response;
+            };
+            const model = async (role, messages, maxTokens) => {
+                guard();
+                const r = await chatCompletion({ settings: s.settings, role, messages, maxTokens, signal: abort.signal, fetchImpl: guardedFetch });
+                guard(); return r;
+            };
+            const base = async (queryText, ch = s.charState) => {
+                let vector = null;
+                if (s.settings.embeddingApi.enabled && s.onlineMemories.length && queryText?.trim()) {
+                    try { vector = await createEmbedding(s.settings, queryText, guardedFetch); } catch { guard(); }
+                }
+                guard();
+                return prompt.buildCharacterBasePrompt({ charState: ch, charExtra: s.charExtra, userPersona: s.userPersona, userExtras: s.settings.userExtras,
+                    worldInfoEntries: s.worldInfo.entries, baibaiContext: s.baibai, recentStFloors: s.recentStFloors, settings: s.settings,
+                    recalledOnlineMemories: prompt.recallOnlineMemories({ memories: s.onlineMemories, queryText, queryEmbedding: vector, limit: s.settings.sync.onlineMemoryRecallCount }),
+                });
+            };
+            guard();
+            return await work({ s, key, base, model, guard, guardedFetch });
+        } finally {
+            this.active = null;
+            this.state = { ...this.state, busy: false, busyLabel: '' };
+            this.emit();
+            await this.refreshAll();
+        }
+    }
+    async sendUserMessage(content, { type = 'text', meta = {}, speaker = '', scopeKey = this.state.scopeKey } = {}) {
+        const text = String(content ?? '').trim(); if (!text) return null;
+        this.assertScope(scopeKey);
+        const msg = await db.addMessage(scopeKey, { role: 'user', type, content: text, meta });
+        await this.refreshAll();
+        if (this.state.scopeKey === scopeKey && this.state.settings.behavior.autoReplyOnSend && !this.active) await this.triggerCharReply(speaker, scopeKey);
+        return msg;
+    }
+    async triggerCharReply(speaker = '', key = this.state.scopeKey) {
+        const query = this.state.messages.slice(-4).map(m => m.content).join(' ');
+        return this.run('正在等角色回复…', query, async ({ s, key, base, model, guard }) => {
+            let ch = s.charState;
+            if (ch.isGroup) {
+                const members = ch.groupMembers.filter(m => !m.disabled);
+                const member = speaker ? members.find(m => m.avatar === speaker) : members[0];
+                if (!member) throw new Error('群聊没有可回复的成员，请选择一位已启用的角色。');
+                ch = { ...ch, ...member, name: member.name, groupName: ch.name, scenario: member.scenario || '' };
+            }
+            const sys = await base(query, ch);
+            const msgs = prompt.buildOnlineChatMessages({ systemPrompt: sys, onlineMessages: s.messages, contextCount: s.settings.sync.onlineContextCount });
+            if (msgs.at(-1).role !== 'user') msgs.push({ role: 'user', content: '请主动发一条自然的线上消息。' });
+            const r = await model('main', msgs);
+            let innerVoice = '';
+            if (s.settings.behavior.enableInnerVoice) {
+                try { innerVoice = (await model('sub', prompt.buildInnerVoiceMessages({ charName: ch.name, userName: userName(s), recentOnlineMessages: s.messages, latestReply: r.content }), 220)).content; }
+                catch { guard(); /* Optional: a missing sub API must not erase a valid main reply. */ }
+            }
+            guard(); return db.addMessage(key, { role: 'assistant', type: 'text', content: r.content, innerVoice, meta: { model: r.model, speakerName: ch.name, speakerKey: ch.avatar || '' } });
+        }, { key });
+    }
+    async archiveOnlineMemory(lastN = 20) {
+        return this.run('正在归档线上聊天…', '', async ({ s, key, model, guard, guardedFetch }) => {
+            const archived = new Set(s.onlineMemories.flatMap(m => m.sourceMsgIds || []));
+            const online = s.messages.filter(m => ['assistant', 'user'].includes(m.role) && !archived.has(m.id)).slice(0, Math.max(1, Math.min(80, lastN)));
+            if (!online.length) throw new Error('没有尚待归档的线上消息。');
+            const r = await model('sub', prompt.buildOnlineMemorySummaryMessages({ charName: s.charState.name, userName: userName(s), onlineMessages: online }), 600);
+            const item = asRecord(r.content, { title: '线上对话归档', content: r.content });
+            let embedding = null;
+            if (s.settings.embeddingApi.enabled) {
+                try { embedding = await createEmbedding(s.settings, `${item.title || ''} ${item.content || r.content}`, guardedFetch); } catch { guard(); }
+            }
+            guard(); return db.addOnlineMemory(key, { title: item.title, mood: item.mood, content: item.content || r.content, sourceMsgIds: online.map(m => m.id), embedding });
+        }, { offline: false });
+    }
+    async generateMoment() {
+        const q = '朋友圈 近况 日常';
+        return this.run('正在刷动态…', q, async ({ s, key, base, model, guard }) => {
+            const msgs = prompt.buildMomentMessages({ baseSystemPrompt: await base(q), charName: s.charState.name, recentOnlineMessages: s.messages });
+            const r = await model('sub', msgs, 450); const x = asRecord(r.content, { content: r.content });
+            guard(); return db.saveMoment(key, { content: x.content || r.content, location: x.location, mood: x.mood, authorName: s.charState.name });
+        });
+    }
+    async commentOnMoment(id, text) {
+        const q = String(text ?? '').trim(); if (!q) return null;
+        return this.run('正在等评论回复…', q, async ({ s, key, base, model, guard }) => {
+            const moment = s.moments.find(m => m.id === id); if (!moment) throw new Error('此动态已不存在。');
+            const comments = [...moment.comments, { author: userName(s), text: q, createdAt: Date.now() }];
+            await db.saveMoment(key, { ...moment, comments }); guard();
+            const msgs = prompt.buildMomentCommentReplyMessages({ baseSystemPrompt: await base(q), charName: s.charState.name, userName: userName(s), momentContent: moment.content, userComment: q });
+            const r = await model('sub', msgs, 220); guard();
+            return db.saveMoment(key, { ...moment, comments: [...comments, { author: s.charState.name, text: r.content, createdAt: Date.now() }] });
+        });
+    }
+    async generateNewspaperOrDream(kind = 'newspaper') {
+        const q = kind === 'dream' ? '昨晚 梦境' : '昨日 发生';
+        return this.run('正在写这一期…', q, async ({ s, key, base, model, guard }) => {
+            const msgs = prompt.buildNewspaperOrDreamMessages({ baseSystemPrompt: await base(q), kind, charName: s.charState.name, userName: userName(s), recentOnlineMessages: s.messages });
+            const r = await model('sub', msgs, 900); const x = asRecord(r.content, {});
+            guard(); return db.saveNewspaper(key, { kind, title: x.title || (kind === 'dream' ? '清醒梦' : '昨日小报'), content: x.content || r.content });
+        });
+    }
+    async generatePhoneCheck() {
+        const q = '备忘录 搜索 草稿';
+        return this.run('正在生成虚构的手机片段…', q, async ({ s, key, base, model, guard }) => {
+            const msgs = prompt.buildCheckPhoneMessages({ baseSystemPrompt: await base(q), charName: s.charState.name, userName: userName(s), recentOnlineMessages: s.messages });
+            const r = await model('sub', msgs, 700); const x = asRecord(r.content, { summary: r.content });
+            guard(); return db.savePhoneCheck(key, x);
+        });
+    }
+    async submitDiary(text) {
+        const q = String(text ?? '').trim(); if (!q) throw new Error('请先写一段日记。');
+        return this.run('正在等日记回信…', q, async ({ s, key, base, model, guard }) => {
+            const msgs = prompt.buildDiaryReplyMessages({ baseSystemPrompt: await base(q), charName: s.charState.name, userName: userName(s), userEntry: q });
+            const r = await model('main', msgs, 700); guard(); return db.saveDiary(key, { userEntry: q, charReply: r.content });
+        });
+    }
+    async speakMessage(id) {
+        return this.run('正用独立语音 API 合成…', '', async ({ s, guardedFetch, guard }) => {
+            const m = s.messages.find(x => x.id === id && x.role === 'assistant'); if (!m) throw new Error('找不到这条角色消息。');
+            const audio = await createSpeech(s.settings, m.content, s.charExtra.voiceId, guardedFetch);
+            guard(); return audio;
+        }, { offline: false });
+    }
+}

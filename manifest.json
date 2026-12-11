@@ -1,0 +1,15 @@
+{
+    "display_name": "CSY 小手机 (csy-st)",
+    "loading_order": 120,
+    "requires": [],
+    "optional": [],
+    "dependencies": [],
+    "js": "index.js",
+    "css": "style.css",
+    "author": "phinexmila-dev",
+    "version": "0.1.0",
+    "homePage": "https://github.com/phinexmila-dev/csy-st",
+    "auto_update": false,
+    "hooks": { "disable": "onDisable", "enable": "onEnable" },
+    "minimum_client_version": "1.19.1"
+}
