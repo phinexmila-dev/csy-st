@@ -98,24 +98,26 @@ export class PhoneUI {
                     <div class="csy-st-body"></div>
                     <div class="csy-st-toast csy-st-hidden" role="status" aria-live="polite"></div>
 
-                    <!-- WeChat 4-Tab Bottom Dock -->
-                    <div class="csy-wechat-dock">
-                        <button type="button" data-nav="chat" class="csy-dock-btn">
-                            <svg class="csy-dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
-                            <span>微信</span>
-                        </button>
-                        <button type="button" data-nav="contacts" class="csy-dock-btn">
-                            <svg class="csy-dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-                            <span>通讯录</span>
-                        </button>
-                        <button type="button" data-nav="home" class="csy-dock-btn">
-                            <svg class="csy-dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>
-                            <span>发现</span>
-                        </button>
-                        <button type="button" data-nav="settings" class="csy-dock-btn">
-                            <svg class="csy-dock-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-                            <span>我</span>
-                        </button>
+                    <!-- CSY-OS Original Bottom Dock (Floating Translucent Glass Capsule) -->
+                    <div class="csyos-bottom-dock">
+                        <div class="csyos-dock-glass">
+                            <button type="button" data-nav="home" class="csyos-dock-item" title="桌面主页">
+                                <span class="csyos-dock-app-icon" style="background:linear-gradient(135deg, #a78bfa, #8b5cf6)">🏠</span>
+                                <span class="csyos-dock-name">桌面</span>
+                            </button>
+                            <button type="button" data-nav="chat" class="csyos-dock-item" title="Message 对话">
+                                <span class="csyos-dock-app-icon" style="background:linear-gradient(135deg, #34d399, #059669)">💬</span>
+                                <span class="csyos-dock-name">Message</span>
+                            </button>
+                            <button type="button" data-nav="contacts" class="csyos-dock-item" title="通讯录">
+                                <span class="csyos-dock-app-icon" style="background:linear-gradient(135deg, #60a5fa, #2563eb)">👥</span>
+                                <span class="csyos-dock-name">通讯录</span>
+                            </button>
+                            <button type="button" data-nav="settings" class="csyos-dock-item" title="系统设置">
+                                <span class="csyos-dock-app-icon" style="background:linear-gradient(135deg, #94a3b8, #475569)">⚙️</span>
+                                <span class="csyos-dock-name">设置</span>
+                            </button>
+                        </div>
                     </div>
 
                     <!-- iOS Bottom Home Indicator Bar -->
@@ -128,7 +130,7 @@ export class PhoneUI {
 
         root.querySelector('.csy-st-backdrop').addEventListener('click', () => this.close());
         root.querySelector('.csy-st-close-btn').addEventListener('click', () => this.close());
-        root.querySelectorAll('.csy-wechat-dock button').forEach(btn => {
+        root.querySelectorAll('.csyos-dock-item').forEach(btn => {
             btn.addEventListener('click', () => {
                 this.currentApp = btn.dataset.nav;
                 this.render();
@@ -214,7 +216,7 @@ export class PhoneUI {
         pill.textContent = `${st.displayName || st.charState.name} · ${modeDot}`;
 
         // Active dock highlight
-        this.root.querySelectorAll('.csy-wechat-dock button').forEach(btn => {
+        this.root.querySelectorAll('.csyos-dock-item').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.nav === this.currentApp);
         });
 
@@ -245,65 +247,141 @@ export class PhoneUI {
     }
 
     renderHome(container, st) {
-        const apiReady = Boolean(st.settings.mainApi?.baseUrl && st.settings.mainApi?.model);
-        const coverageWarn = st.settings.behavior?.showOfflineCoverageWarning
-            && st.baibai?.available && st.baibai?.chatMatched && !st.baibai.coverage.complete;
+        const userName = esc(st.userPersona?.name || '我');
+        const userAvatar = st.userPersona?.avatarUrl || '';
+        const charName = esc(st.displayName || st.charState.name);
+        const charAvatar = st.activeContact?.avatarUrl || st.charState.avatarUrl || '';
+        const signature = '明明明月是前身';
+        const coverMoment = st.moments[0]?.content || '记忆在云端悄悄沉淀…';
 
         container.innerHTML = `
-            <div class="csy-wechat-discover">
-                <div class="csy-discover-group">
-                    <button type="button" class="csy-discover-row" data-open="moments">
-                        <span class="csy-discover-icon" style="background:#fa5151">✨</span>
-                        <span class="csy-discover-label">朋友圈</span>
-                        <span class="csy-discover-extra">${st.moments.length ? `<span class="csy-badge-dot"></span>` : ''}</span>
-                        <span class="csy-discover-arrow">›</span>
+            <div class="csy-csyos-home">
+                <!-- CSY-OS Top Status Header -->
+                <div class="csyos-top-header">
+                    <div class="csyos-sys-tag">CSY-OS</div>
+                    <div class="csyos-page-title">Our Story</div>
+                </div>
+
+                <!-- 1. Top Section: Time Machine Clock + Connection Widget -->
+                <div class="csyos-top-section">
+                    <!-- Left: Time Machine Roman Clock Widget -->
+                    <div class="csyos-clock-widget" title="时光机">
+                        <div class="csyos-clock-face">
+                            <div class="csyos-clock-center"></div>
+                            <div class="csyos-clock-roman r-12">XII</div>
+                            <div class="csyos-clock-roman r-3">III</div>
+                            <div class="csyos-clock-roman r-6">VI</div>
+                            <div class="csyos-clock-roman r-9">IX</div>
+                            <div class="csyos-clock-hand hand-hour"></div>
+                            <div class="csyos-clock-hand hand-min"></div>
+                            <div class="csyos-clock-hand hand-sec"></div>
+                            <div class="csyos-clock-label">
+                                <span class="csyos-clock-t1">time</span>
+                                <span class="csyos-clock-t2">machine</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Right: Signal Link Connection Card -->
+                    <div class="csyos-connection-widget" data-open="chat" role="button" title="点击进入对话">
+                        <span class="csyos-live-pill">LIVE</span>
+                        <div class="csyos-conn-avatars">
+                            <div class="csyos-conn-avatar-box">
+                                ${userAvatar ? `<img src="${esc(userAvatar)}" alt="">` : `<span>${userName.slice(0, 1)}</span>`}
+                            </div>
+                            <div class="csyos-conn-link-beam">
+                                <span class="csyos-beam-line"></span>
+                                <span class="csyos-beam-core"></span>
+                            </div>
+                            <div class="csyos-conn-avatar-box">
+                                ${charAvatar ? `<img src="${esc(charAvatar)}" alt="">` : `<span>${charName.slice(0, 1)}</span>`}
+                            </div>
+                        </div>
+
+                        <!-- Hanging Butterfly Charms for Exchange Diary -->
+                        <div class="csyos-butterfly-pair" data-open="diary" title="进入交换日记">
+                            <img src="./assets/images/home-butterfly-soft.png" class="csyos-charm-bf bf-left" alt="">
+                            <img src="./assets/images/home-butterfly-line.png" class="csyos-charm-bf bf-right" alt="">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 2. Mid Section: Signature Pill Bar -->
+                <div class="csyos-signature-bar">
+                    <span class="csyos-sig-text">${signature}</span>
+                </div>
+
+                <!-- 3. Center Section: 3 Cascading Polaroids + Chuanjian Floating Butterfly -->
+                <div class="csyos-polaroids-stage">
+                    <div class="csyos-polaroid p-left" data-open="moments" title="朋友圈动态">
+                        <div class="csyos-polaroid-photo">
+                            ${charAvatar ? `<img src="${esc(charAvatar)}" alt="">` : `<div class="csyos-polaroid-ph">✨</div>`}
+                        </div>
+                    </div>
+                    <div class="csyos-polaroid p-mid" data-open="chat" title="正在与 TA 连线">
+                        <div class="csyos-polaroid-photo">
+                            ${userAvatar ? `<img src="${esc(userAvatar)}" alt="">` : `<div class="csyos-polaroid-ph">🌸</div>`}
+                        </div>
+                    </div>
+                    <div class="csyos-polaroid p-right" data-open="newspaper" title="昨日小报 / 梦境">
+                        <div class="csyos-polaroid-photo">
+                            <div class="csyos-polaroid-ph">🌙</div>
+                        </div>
+                    </div>
+
+                    <!-- CSY-OS Original Chuanjian Butterfly Center Entrance -->
+                    <button type="button" class="csyos-chuanjian-entry" data-open="chat" title="打开 Message 对话">
+                        <img src="./assets/images/home-entry-butterfly.png" alt="传笺">
+                        <span class="csyos-chuanjian-lbl">传 笺</span>
                     </button>
                 </div>
 
-                <div class="csy-discover-group">
-                    <button type="button" class="csy-discover-row" data-open="memory">
-                        <span class="csy-discover-icon" style="background:#576b95">🧠</span>
-                        <span class="csy-discover-label">记忆中心</span>
-                        <span class="csy-discover-extra">${st.onlineMemories.length ? `${st.onlineMemories.length}条` : ''}</span>
-                        <span class="csy-discover-arrow">›</span>
-                    </button>
-                    <button type="button" class="csy-discover-row" data-open="newspaper">
-                        <span class="csy-discover-icon" style="background:#f39c12">📰</span>
-                        <span class="csy-discover-label">小报 / 清醒梦</span>
-                        <span class="csy-discover-extra">${st.newspapers.length ? `${st.newspapers.length}期` : ''}</span>
-                        <span class="csy-discover-arrow">›</span>
-                    </button>
-                    <button type="button" class="csy-discover-row" data-open="checkphone">
-                        <span class="csy-discover-icon" style="background:#07c160">🔍</span>
-                        <span class="csy-discover-label">查 TA 的手机</span>
-                        <span class="csy-discover-extra">虚构片段</span>
-                        <span class="csy-discover-arrow">›</span>
-                    </button>
-                    <button type="button" class="csy-discover-row" data-open="diary">
-                        <span class="csy-discover-icon" style="background:#e86482">📖</span>
-                        <span class="csy-discover-label">交换日记</span>
-                        <span class="csy-discover-extra">${st.diaries.length ? `${st.diaries.length}篇` : ''}</span>
-                        <span class="csy-discover-arrow">›</span>
-                    </button>
-                </div>
+                <!-- 4. Lower Apps Grid (2x2 Quick Apps + Right Music/Emo Cloud Card) -->
+                <div class="csyos-lower-grid">
+                    <!-- Left 2x2 App Tiles -->
+                    <div class="csyos-app-quad">
+                        <button type="button" class="csyos-app-chip" data-open="moments">
+                            <span class="csyos-chip-ico" style="background:rgba(255,255,255,0.25)">✨</span>
+                            <span class="csyos-chip-label">朋友圈</span>
+                        </button>
+                        <button type="button" class="csyos-app-chip" data-open="contacts">
+                            <span class="csyos-chip-ico" style="background:rgba(255,255,255,0.25)">👥</span>
+                            <span class="csyos-chip-label">通讯录</span>
+                        </button>
+                        <button type="button" class="csyos-app-chip" data-open="checkphone">
+                            <span class="csyos-chip-ico" style="background:rgba(255,255,255,0.25)">🔍</span>
+                            <span class="csyos-chip-label">查手机</span>
+                        </button>
+                        <button type="button" class="csyos-app-chip" data-open="memory">
+                            <span class="csyos-chip-ico" style="background:rgba(255,255,255,0.25)">🧠</span>
+                            <span class="csyos-chip-label">记忆星图</span>
+                        </button>
+                        <button type="button" class="csyos-app-chip" data-open="newspaper" style="grid-column: span 2">
+                            <span class="csyos-chip-ico" style="background:rgba(255,255,255,0.25)">📰</span>
+                            <span class="csyos-chip-label">小报 / 清醒梦</span>
+                        </button>
+                    </div>
 
-                <div class="csy-discover-group">
-                    <button type="button" class="csy-discover-row" data-open="sync">
-                        <span class="csy-discover-icon" style="background:#2f8cff">⚡</span>
-                        <span class="csy-discover-label">神经链接 · 宿主状态</span>
-                        <span class="csy-discover-extra">${st.effectiveOfflineMode === 'baibai' ? '柏宝书' : '原生楼层'}</span>
-                        <span class="csy-discover-arrow">›</span>
-                    </button>
-                    <button type="button" class="csy-discover-row" data-open="contacts">
-                        <span class="csy-discover-icon" style="background:#10aeff">👥</span>
-                        <span class="csy-discover-label">通讯录管理</span>
-                        <span class="csy-discover-extra">${st.contacts.length}位联系人</span>
-                        <span class="csy-discover-arrow">›</span>
-                    </button>
+                    <!-- Right Column: Emo Cloud Music Disk + Neural Link -->
+                    <div style="display:flex;flex-direction:column;gap:8px">
+                        <button type="button" class="csyos-music-card" data-open="newspaper" title="查看小报与潜意识回声">
+                            <div class="csyos-vinyl-disk">
+                                <div class="csyos-vinyl-ring"></div>
+                                <div class="csyos-vinyl-core">
+                                    <span>🎵</span>
+                                </div>
+                            </div>
+                            <div class="csyos-music-meta">
+                                <div class="csyos-music-title">Emo Cloud</div>
+                                <div class="csyos-music-sub truncate">${esc(coverMoment.slice(0, 16))}</div>
+                            </div>
+                        </button>
+                        <button type="button" class="csyos-app-chip" data-open="sync" style="padding:6px 8px">
+                            <span class="csyos-chip-ico" style="background:rgba(255,255,255,0.25);width:22px;height:22px;font-size:12px">⚡</span>
+                            <span class="csyos-chip-label" style="font-size:11px">神经链接</span>
+                        </button>
+                    </div>
                 </div>
-
-                ${!apiReady ? `<div class="csy-wechat-notice">尚未配置独立主 API，请在「我」中填写接口地址。</div>` : ''}
-                ${coverageWarn ? `<div class="csy-wechat-notice">柏宝书：${esc(coverageMessage(st.baibai))}</div>` : ''}
             </div>
         `;
 

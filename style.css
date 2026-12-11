@@ -1,4 +1,4 @@
-/* CSY-ST Phone Scoped Styles — CSY-OS Original Hardware & WeChat Visual Replica */
+/* CSY-ST Phone Scoped Styles — CSY-OS Original Launcher Desktop & WeChat Architecture */
 
 .csy-st-hidden {
     display: none !important;
@@ -57,11 +57,11 @@
 .csy-phone-bezel {
     position: relative;
     z-index: 1;
-    width: 396px;
+    width: 400px;
     max-width: 96vw;
-    height: min(88vh, 792px);
+    height: min(88vh, 810px);
     margin-right: 20px;
-    padding: 10px;
+    padding: 11px;
     background: linear-gradient(145deg, #2a2e39 0%, #171922 45%, #0f1118 100%);
     border-radius: 48px;
     box-shadow:
@@ -115,8 +115,7 @@
     align-items: center;
     justify-content: space-between;
     padding: 10px 18px 6px;
-    background: #f7f7f7;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+    background: transparent;
     z-index: 10;
 }
 
@@ -229,37 +228,41 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 6px 14px 7px;
-    background: #f7f7f7;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.07);
+    padding: 2px 14px 6px;
+    background: transparent;
+    z-index: 10;
 }
 
 .csy-st-char-pill {
-    background: #e9e9e9;
-    color: #4b5563;
-    padding: 3px 10px;
+    background: rgba(255, 255, 255, 0.45);
+    backdrop-filter: blur(8px);
+    color: #334155;
+    padding: 2px 10px;
     border-radius: 999px;
     font-size: 11px;
-    font-weight: 500;
+    font-weight: 600;
     max-width: 240px;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+    border: 1px solid rgba(255, 255, 255, 0.4);
 }
 
 .csy-st-close-btn {
     border: none;
-    background: transparent;
-    color: #94a3b8;
-    font-size: 16px;
+    background: rgba(255, 255, 255, 0.4);
+    backdrop-filter: blur(8px);
+    color: #475569;
+    font-size: 14px;
     cursor: pointer;
-    padding: 2px 6px;
-    border-radius: 6px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
 }
 
 .csy-st-close-btn:hover {
-    background: #e2e8f0;
-    color: #1e293b;
+    background: rgba(255, 255, 255, 0.7);
+    color: #0f172a;
 }
 
 /* Screen Body */
@@ -269,48 +272,574 @@
     overflow: hidden;
     display: flex;
     flex-direction: column;
-    background: #ededed;
+    position: relative;
 }
 
-/* WeChat 4-Tab Bottom Dock */
-.csy-wechat-dock {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    background: #f7f7f7;
-    border-top: 1px solid rgba(0, 0, 0, 0.08);
-    padding: 5px 0 2px;
+/* --- CSY-OS ORIGINAL LAUNCHER DESKTOP (so Component Replica) --- */
+.csy-csyos-home {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 16px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    background: linear-gradient(180deg, #f0f4f8 0%, #e5eaf2 100%);
+    position: relative;
+}
+
+.csyos-top-header {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    padding: 2px 2px;
+}
+
+.csyos-sys-tag {
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.22em;
+    color: rgba(30, 41, 59, 0.6);
+}
+
+.csyos-page-title {
+    font-size: 19px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    color: #0f172a;
+}
+
+/* Top Section: Clock + Connection */
+.csyos-top-section {
+    position: relative;
+    height: 144px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+/* Time Machine Roman Clock */
+.csyos-clock-widget {
+    width: 126px;
+    height: 126px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0.32) 55%, rgba(186, 230, 253, 0.3) 100%);
+    border: 1.5px solid rgba(255, 255, 255, 0.75);
+    box-shadow: 0 12px 28px rgba(15, 23, 42, 0.12), inset 0 2px 6px rgba(255, 255, 255, 0.8);
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     flex-shrink: 0;
 }
 
-.csy-dock-btn {
-    border: none;
-    background: transparent;
-    color: #6f6f6f;
+.csyos-clock-face {
+    position: relative;
+    width: 100%;
+    height: 100%;
+}
+
+.csyos-clock-roman {
+    position: absolute;
+    font-family: Georgia, serif;
+    font-size: 9px;
+    font-weight: 800;
+    color: #1e293b;
+    opacity: 0.75;
+}
+
+.r-12 { top: 7px; left: 50%; transform: translateX(-50%); }
+.r-3 { right: 8px; top: 50%; transform: translateY(-50%); }
+.r-6 { bottom: 7px; left: 50%; transform: translateX(-50%); }
+.r-9 { left: 8px; top: 50%; transform: translateY(-50%); }
+
+.csyos-clock-label {
+    position: absolute;
+    left: 50%;
+    top: 48%;
+    transform: translate(-50%, -50%);
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 2px;
+    line-height: 1;
+    font-family: Georgia, serif;
+    font-style: italic;
+    color: #334155;
+    opacity: 0.75;
+}
+
+.csyos-clock-t1 { font-size: 10px; font-weight: 700; }
+.csyos-clock-t2 { font-size: 8px; font-weight: 600; letter-spacing: 0.05em; }
+
+.csyos-clock-center {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 6px;
+    height: 6px;
+    background: #0f172a;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 5;
+}
+
+.csyos-clock-hand {
+    position: absolute;
+    bottom: 50%;
+    left: 50%;
+    transform-origin: bottom center;
+    border-radius: 4px;
+}
+
+.hand-hour {
+    width: 2.5px;
+    height: 28px;
+    background: #1e293b;
+    transform: translateX(-50%) rotate(45deg);
+}
+
+.hand-min {
+    width: 1.8px;
+    height: 42px;
+    background: #475569;
+    transform: translateX(-50%) rotate(155deg);
+}
+
+.hand-sec {
+    width: 1px;
+    height: 46px;
+    background: #ef4444;
+    transform: translateX(-50%) rotate(290deg);
+}
+
+/* Connection Widget (Signal Link with live beam & hanging butterflies) */
+.csyos-connection-widget {
+    position: relative;
+    width: 180px;
+    height: 94px;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.58);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    box-shadow: 0 10px 24px rgba(15, 23, 42, 0.1);
+    display: flex;
+    align-items: center;
+    justify-content: center;
     cursor: pointer;
-    padding: 3px 0;
-    transition: color 0.12s ease;
+    transition: transform 0.16s ease;
 }
 
-.csy-dock-btn span {
+.csyos-connection-widget:active {
+    transform: scale(0.97);
+}
+
+.csyos-live-pill {
+    position: absolute;
+    right: 10px;
+    top: 8px;
+    font-size: 8px;
+    font-weight: 900;
+    color: #059669;
+    background: rgba(16, 185, 129, 0.15);
+    padding: 1.5px 5px;
+    border-radius: 999px;
+    letter-spacing: 0.08em;
+}
+
+.csyos-conn-avatars {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.csyos-conn-avatar-box {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    background: #f1f5f9;
+    border: 1.5px solid #ffffff;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 16px;
+    color: #475569;
+}
+
+.csyos-conn-avatar-box img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.csyos-conn-link-beam {
+    position: relative;
+    width: 28px;
+    height: 4px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.csyos-beam-line {
+    position: absolute;
+    width: 100%;
+    height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(59, 130, 246, 0.8), transparent);
+}
+
+.csyos-beam-core {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #38bdf8;
+    box-shadow: 0 0 10px #38bdf8;
+}
+
+/* Hanging Butterflies Pair */
+.csyos-butterfly-pair {
+    position: absolute;
+    left: 50%;
+    top: 100%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 14px;
+    margin-top: 4px;
+    z-index: 5;
+}
+
+.csyos-charm-bf {
+    width: 36px;
+    height: 36px;
+    object-fit: contain;
+    filter: drop-shadow(0 4px 8px rgba(15, 23, 42, 0.25));
+    transition: transform 0.2s ease;
+}
+
+.bf-left { transform: rotate(-8deg); }
+.bf-right { transform: rotate(10deg); }
+.csyos-butterfly-pair:hover .bf-left { transform: rotate(-14deg) scale(1.05); }
+.csyos-butterfly-pair:hover .bf-right { transform: rotate(16deg) scale(1.05); }
+
+/* 2. Signature Bar */
+.csyos-signature-bar {
+    position: relative;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.65);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.8);
+    box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+    text-align: center;
+    margin: 2px 0;
+}
+
+.csyos-sig-text {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    color: #1e293b;
+    font-family: Georgia, "PingFang SC", serif;
+}
+
+/* 3. Cascading Polaroids & Chuanjian Butterfly */
+.csyos-polaroids-stage {
+    position: relative;
+    height: 134px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin: 6px 0;
+}
+
+.csyos-polaroid {
+    position: absolute;
+    width: 82px;
+    height: 102px;
+    background: #ffffff;
+    padding: 5px 5px 16px;
+    border-radius: 6px;
+    box-shadow: 0 10px 22px rgba(15, 23, 42, 0.15);
+    cursor: pointer;
+    transition: transform 0.2s ease;
+    box-sizing: border-box;
+}
+
+.csyos-polaroid:hover {
+    z-index: 10;
+    transform: scale(1.06) !important;
+}
+
+.csyos-polaroid-photo {
+    width: 100%;
+    height: 100%;
+    background: #f1f5f9;
+    border-radius: 4px;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.csyos-polaroid-photo img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.csyos-polaroid-ph {
+    font-size: 20px;
+}
+
+.p-left {
+    left: 20px;
+    transform: rotate(-10deg) translateY(4px);
+}
+
+.p-mid {
+    left: 50%;
+    transform: translateX(-50%) rotate(2deg) translateY(-4px);
+    z-index: 2;
+}
+
+.p-right {
+    right: 20px;
+    transform: rotate(8deg) translateY(6px);
+}
+
+/* Original Chuanjian Butterfly Center Entrance */
+.csyos-chuanjian-entry {
+    position: absolute;
+    z-index: 8;
+    bottom: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: transparent;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0;
+    transition: transform 0.2s ease;
+}
+
+.csyos-chuanjian-entry img {
+    width: 76px;
+    height: 76px;
+    object-fit: contain;
+    filter: drop-shadow(0 8px 16px rgba(15, 23, 42, 0.28)) drop-shadow(0 0 12px rgba(186, 230, 253, 0.5));
+}
+
+.csyos-chuanjian-lbl {
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.24em;
+    color: #1e293b;
+    text-shadow: 0 1px 4px rgba(255, 255, 255, 0.8);
+    margin-top: -6px;
+}
+
+.csyos-chuanjian-entry:active {
+    transform: translateX(-50%) scale(0.92);
+}
+
+/* 4. Lower Apps Grid (2x2 Quad + Music Disk) */
+.csyos-lower-grid {
+    display: grid;
+    grid-template-columns: 1fr 140px;
+    gap: 12px;
+    margin-top: 4px;
+}
+
+.csyos-app-quad {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+
+.csyos-app-chip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.6);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    padding: 8px 10px;
+    border-radius: 14px;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+    text-align: left;
+    transition: transform 0.12s ease;
+}
+
+.csyos-app-chip:active {
+    transform: scale(0.95);
+}
+
+.csyos-chip-ico {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    flex-shrink: 0;
+}
+
+.csyos-chip-label {
+    font-size: 12px;
+    font-weight: 700;
+    color: #1e293b;
+    white-space: nowrap;
+}
+
+/* Emo Cloud Music Disk */
+.csyos-music-card {
+    position: relative;
+    border-radius: 20px;
+    background: rgba(255, 255, 255, 0.6);
+    backdrop-filter: blur(12px);
+    border: 1px solid rgba(255, 255, 255, 0.75);
+    padding: 10px 10px 12px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08);
+    cursor: pointer;
+    border: none;
+    text-align: center;
+    transition: transform 0.12s ease;
+}
+
+.csyos-music-card:active {
+    transform: scale(0.96);
+}
+
+.csyos-vinyl-disk {
+    position: relative;
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    background: #111827;
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-top: 2px;
+}
+
+.csyos-vinyl-ring {
+    position: absolute;
+    inset: 6px;
+    border-radius: 50%;
+    border: 1px dashed rgba(255, 255, 255, 0.2);
+}
+
+.csyos-vinyl-core {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    background: #ec4899;
+    display: flex;
+    align-items: center;
+    justify-content: center;
     font-size: 10px;
-    font-weight: 500;
 }
 
-.csy-dock-icon {
-    width: 21px;
-    height: 21px;
+.csyos-music-meta {
+    margin-top: 6px;
+    width: 100%;
 }
 
-.csy-dock-btn.active {
-    color: #07c160;
+.csyos-music-title {
+    font-size: 11px;
+    font-weight: 900;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #64748b;
 }
 
-.csy-dock-btn.active .csy-dock-icon {
-    stroke: #07c160;
+.csyos-music-sub {
+    font-size: 11px;
+    color: #1e293b;
+    font-weight: 600;
+    margin-top: 2px;
+    max-width: 110px;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* --- CSY-OS Bottom Dock (Floating Translucent Glass Capsule) --- */
+.csyos-bottom-dock {
+    padding: 0 16px 4px;
+    display: flex;
+    justify-content: center;
+    z-index: 20;
+    flex-shrink: 0;
+}
+
+.csyos-dock-glass {
+    width: 100%;
+    max-width: 340px;
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding: 6px 12px;
+    border-radius: 24px;
+    background: rgba(255, 255, 255, 0.65);
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    border: 1.5px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.15);
+}
+
+.csyos-dock-item {
+    border: none;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    padding: 2px 8px;
+    transition: transform 0.12s ease;
+}
+
+.csyos-dock-item:active {
+    transform: scale(0.9);
+}
+
+.csyos-dock-app-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 18px;
+    color: #fff;
+    box-shadow: 0 4px 10px rgba(0, 0, 0, 0.14);
+}
+
+.csyos-dock-name {
+    font-size: 9.5px;
+    font-weight: 700;
+    color: #334155;
+    letter-spacing: 0.02em;
+}
+
+.csyos-dock-item.active .csyos-dock-name {
+    color: #4f46e5;
+}
+
+.csyos-dock-item.active .csyos-dock-app-icon {
+    box-shadow: 0 0 0 2px #4f46e5, 0 4px 12px rgba(79, 70, 229, 0.35);
 }
 
 /* iOS Home Indicator Bar */
@@ -320,11 +849,19 @@
     background: #111827;
     opacity: 0.35;
     border-radius: 999px;
-    margin: 5px auto 4px;
+    margin: 2px auto 4px;
     flex-shrink: 0;
 }
 
-/* --- WeChat Chat View (yn / vn components in CSY-OS) --- */
+/* --- Common Pages & Dialogs --- */
+.csy-page {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    background: #ededed;
+}
+
 .csy-chat-wrap {
     flex: 1;
     display: flex;
@@ -359,7 +896,7 @@
     gap: 6px;
 }
 
-.csy-back-btn, .csy-text-btn, .csy-icon-btn {
+.csy-back-btn, .csy-text-btn, .csy-icon-btn, .csy-camera-btn {
     border: none;
     background: transparent;
     color: #111;
@@ -369,22 +906,9 @@
     border-radius: 4px;
 }
 
-.csy-back-btn {
-    font-size: 20px;
-    line-height: 1;
-    font-weight: 300;
-}
-
-.csy-text-btn {
-    font-size: 13px;
-    font-weight: 500;
-    color: #07c160;
-}
-
-.csy-bolt-btn {
-    color: #f59e0b;
-    font-weight: 700;
-}
+.csy-back-btn { font-size: 20px; line-height: 1; font-weight: 300; }
+.csy-text-btn { font-size: 13px; font-weight: 500; color: #07c160; }
+.csy-bolt-btn { color: #f59e0b; font-weight: 700; }
 
 .csy-chat-list {
     flex: 1;
@@ -443,13 +967,8 @@
     min-width: 0;
 }
 
-.csy-msg-row.is-user .csy-msg-content-col {
-    align-items: flex-end;
-}
-
-.csy-msg-row.is-char .csy-msg-content-col {
-    align-items: flex-start;
-}
+.csy-msg-row.is-user .csy-msg-content-col { align-items: flex-end; }
+.csy-msg-row.is-char .csy-msg-content-col { align-items: flex-start; }
 
 .csy-msg-sender-name {
     font-size: 11px;
@@ -458,7 +977,6 @@
     padding-left: 2px;
 }
 
-/* WeChat Authentic Bubbles with Triangular Pointers */
 .csy-bubble {
     position: relative;
     padding: 9px 11px;
@@ -521,11 +1039,6 @@
     opacity: 0.55;
 }
 
-.csy-bubble-foot button:hover {
-    opacity: 1;
-}
-
-/* Chat Input Bar (WeChat iOS Style) */
 .csy-chat-inputbar {
     display: flex;
     align-items: center;
@@ -569,11 +1082,6 @@
     flex-shrink: 0;
 }
 
-.csy-send-btn:active {
-    background: #06ad56;
-}
-
-/* Inner Voice Collapse */
 .csy-inner-voice {
     margin-top: 4px;
     font-size: 11px;
@@ -584,138 +1092,59 @@
     border: 1px dashed rgba(0, 0, 0, 0.1);
 }
 
-.csy-inner-voice summary {
-    cursor: pointer;
-    font-weight: 600;
-}
+.csy-inner-voice summary { cursor: pointer; font-weight: 600; }
 
-/* --- WeChat Discover Page (_n component) --- */
-.csy-wechat-discover {
+.csy-scroll {
     flex: 1;
     overflow-y: auto;
-    padding: 10px 0;
-    background: #ededed;
+    padding: 12px 14px;
     display: flex;
     flex-direction: column;
     gap: 10px;
 }
 
-.csy-discover-group {
-    background: #ffffff;
-    border-top: 1px solid rgba(0, 0, 0, 0.05);
-    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-}
-
-.csy-discover-row {
-    width: 100%;
+/* Contacts */
+.csy-contact-row {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 12px 16px;
-    background: transparent;
-    border: none;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-    text-align: left;
-    cursor: pointer;
-    color: #111;
-    box-sizing: border-box;
-    transition: background 0.1s ease;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    margin-top: 8px;
+    background: #fff;
 }
+.csy-contact-row.active { border-color: #6366f1; background: #eef2ff; }
+.csy-contact-pick { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; background: transparent; border: none; text-align: left; cursor: pointer; padding: 0; color: inherit; }
+.csy-grp-members { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
 
-.csy-discover-row:last-child {
-    border-bottom: none;
-}
-
-.csy-discover-row:active {
-    background: #f2f2f2;
-}
-
-.csy-discover-icon {
-    width: 24px;
-    height: 24px;
-    border-radius: 5px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 14px;
-    color: #fff;
-    flex-shrink: 0;
-}
-
-.csy-discover-label {
-    flex: 1;
-    font-size: 15px;
-    font-weight: 500;
-}
-
-.csy-discover-extra {
-    font-size: 12px;
-    color: #8a8a8a;
-    display: flex;
-    align-items: center;
-}
-
-.csy-badge-dot {
-    width: 8px;
-    height: 8px;
-    background: #fa5151;
-    border-radius: 50%;
-}
-
-.csy-discover-arrow {
-    font-size: 16px;
-    color: #b2b2b2;
-    margin-left: 4px;
-}
-
-.csy-wechat-notice {
-    margin: 8px 16px;
-    padding: 8px 12px;
-    background: #fffbe8;
-    color: #b7791f;
-    border-radius: 6px;
-    font-size: 12px;
-    border: 1px solid #fde68a;
-}
-
-/* --- WeChat Moments Page (Sn component) --- */
-.csy-moments-page {
-    background: #ffffff;
-}
-
+/* Moments */
 .csy-moments-cover {
     position: relative;
-    height: 160px;
-    background: #d8d8d8;
-    background-image: linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%);
-    margin-bottom: 24px;
+    height: 150px;
+    background: linear-gradient(135deg, #fbc2eb 0%, #a6c1ee 100%);
+    margin-bottom: 22px;
+    border-radius: 6px 6px 0 0;
 }
-
-.csy-moments-cover-bg {
-    width: 100%;
-    height: 100%;
-}
-
 .csy-moments-profile {
     position: absolute;
     right: 16px;
-    bottom: -18px;
+    bottom: -16px;
     display: flex;
     align-items: flex-end;
     gap: 10px;
 }
-
 .csy-moments-name {
     font-size: 16px;
     font-weight: 600;
     color: #ffffff;
     text-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
-    margin-bottom: 8px;
+    margin-bottom: 6px;
 }
-
 .csy-moments-avatar {
-    width: 60px;
-    height: 60px;
+    width: 56px;
+    height: 56px;
     border-radius: 8px;
     border: 2px solid #ffffff;
     background: #f1f5f9;
@@ -725,33 +1154,25 @@
     align-items: center;
     justify-content: center;
     font-weight: 700;
-    font-size: 20px;
+    font-size: 18px;
     color: #64748b;
 }
-
-.csy-moments-avatar img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
+.csy-moments-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .csy-moments-feed {
-    padding: 0 16px 24px;
+    padding: 0 14px 20px;
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 16px;
 }
-
 .csy-moment-item {
     display: flex;
     gap: 10px;
-    padding-bottom: 16px;
+    padding-bottom: 14px;
     border-bottom: 1px solid rgba(0, 0, 0, 0.06);
 }
-
 .csy-moment-avatar {
-    width: 40px;
-    height: 40px;
+    width: 38px;
+    height: 38px;
     border-radius: 4px;
     overflow: hidden;
     background: #e2e8f0;
@@ -763,172 +1184,57 @@
     font-size: 14px;
     color: #64748b;
 }
+.csy-moment-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.csy-moment-main { flex: 1; min-width: 0; }
+.csy-moment-author { font-size: 14px; font-weight: 600; color: #576b95; margin-bottom: 3px; }
+.csy-moment-text { font-size: 13.5px; line-height: 1.5; color: #111; margin-bottom: 6px; }
+.csy-moment-foot { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: #8a8a8a; }
+.csy-moment-bubble-box { margin-top: 8px; background: #f7f7f7; border-radius: 4px; padding: 6px 10px; font-size: 12px; }
+.csy-comment-row { margin: 2px 0; }
+.csy-comment-author { color: #576b95; font-weight: 600; }
+.csy-comment-input-bar { display: flex; gap: 6px; margin-top: 6px; }
+.csy-comment-input-bar input { flex: 1; border: none; background: #fff; padding: 4px 8px; border-radius: 3px; font-size: 11px; }
+.csy-comment-input-bar button { border: none; background: #07c160; color: #fff; font-size: 11px; padding: 4px 8px; border-radius: 3px; cursor: pointer; }
 
-.csy-moment-avatar img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
-
-.csy-moment-main {
-    flex: 1;
-    min-width: 0;
-}
-
-.csy-moment-author {
-    font-size: 15px;
-    font-weight: 600;
-    color: #576b95;
-    margin-bottom: 4px;
-}
-
-.csy-moment-text {
-    font-size: 14px;
-    line-height: 1.5;
-    color: #111;
-    margin-bottom: 6px;
-}
-
-.csy-moment-location {
-    font-size: 11px;
-    color: #576b95;
-    margin-bottom: 6px;
-}
-
-.csy-moment-foot {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    font-size: 12px;
-    color: #8a8a8a;
-}
-
-.csy-moment-bubble-box {
-    margin-top: 8px;
-    background: #f7f7f7;
-    border-radius: 4px;
-    padding: 6px 10px;
-    font-size: 13px;
-}
-
-.csy-moment-comments {
-    display: flex;
-    flex-direction: column;
-    gap: 3px;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-    padding-bottom: 6px;
-    margin-bottom: 6px;
-}
-
-.csy-comment-author {
-    color: #576b95;
-    font-weight: 600;
-}
-
-.csy-comment-input-bar {
-    display: flex;
-    gap: 6px;
-}
-
-.csy-comment-input-bar input {
-    flex: 1;
-    border: none;
-    background: #fff;
-    padding: 4px 8px;
-    border-radius: 3px;
-    font-size: 12px;
-}
-
-.csy-comment-input-bar button {
-    border: none;
-    background: #07c160;
-    color: #fff;
-    font-size: 11px;
-    padding: 4px 8px;
-    border-radius: 3px;
-    cursor: pointer;
-}
-
-/* --- "Me" / Settings Page (iOS / WeChat Style) --- */
-.csy-me-page {
-    background: #ededed;
-}
-
+/* "Me" & Settings */
 .csy-me-card {
     display: flex;
     align-items: center;
     gap: 14px;
     background: #ffffff;
-    padding: 18px 16px;
-    margin-bottom: 10px;
-    border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+    padding: 16px 14px;
+    border-radius: 12px;
+    margin-bottom: 12px;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
 }
-
 .csy-me-avatar {
-    width: 60px;
-    height: 60px;
-    border-radius: 8px;
+    width: 54px;
+    height: 54px;
+    border-radius: 10px;
     overflow: hidden;
     background: #cbd5e1;
     display: flex;
     align-items: center;
     justify-content: center;
-    font-size: 22px;
+    font-size: 20px;
     font-weight: 700;
     color: #475569;
 }
+.csy-me-avatar img { width: 100%; height: 100%; object-fit: cover; }
+.csy-me-name { font-size: 17px; font-weight: 700; color: #111; }
+.csy-me-sub { font-size: 11.5px; color: #8a8a8a; margin-top: 2px; }
 
-.csy-me-avatar img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-}
+.csy-settings-group { margin-bottom: 14px; }
+.csy-group-title { font-size: 12px; color: #64748b; padding: 0 4px 6px; font-weight: 600; }
 
-.csy-me-name {
-    font-size: 18px;
-    font-weight: 600;
-    color: #111;
-}
-
-.csy-me-sub {
-    font-size: 12px;
-    color: #8a8a8a;
-    margin-top: 3px;
-}
-
-.csy-settings-group {
-    margin-bottom: 12px;
-}
-
-.csy-group-title {
-    font-size: 12px;
-    color: #8a8a8a;
-    padding: 0 16px 6px;
-    font-weight: 500;
-}
-
-/* Common Card & Form Styles */
 .csy-card {
     background: #ffffff;
-    border-radius: 8px;
+    border-radius: 12px;
     padding: 12px 14px;
-    margin: 0 12px 10px;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
-
-.csy-section-title {
-    font-size: 13px;
-    font-weight: 600;
-    color: #111;
-    margin-bottom: 8px;
-}
-
-.csy-label {
-    display: block;
-    font-size: 11px;
-    color: #64748b;
-    margin: 8px 0 3px;
-}
+.csy-section-title { font-size: 13px; font-weight: 700; color: #1e293b; margin-bottom: 8px; }
+.csy-label { display: block; font-size: 11px; color: #64748b; margin: 8px 0 3px; }
 
 .csy-card input[type="text"],
 .csy-card input[type="password"],
@@ -938,42 +1244,22 @@
     width: 100%;
     padding: 7px 10px;
     border: 1px solid #d1d5db;
-    border-radius: 5px;
+    border-radius: 6px;
     font-size: 13px;
     color: #111;
     box-sizing: border-box;
     background: #fafafa;
 }
 
-.csy-card input:focus,
-.csy-card select:focus,
-.csy-card textarea:focus {
+.csy-card input:focus, .csy-card select:focus, .csy-card textarea:focus {
     outline: none;
-    border-color: #07c160;
+    border-color: #4f46e5;
     background: #fff;
 }
 
-.csy-check {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 12px;
-    color: #374151;
-    margin: 6px 0;
-    cursor: pointer;
-}
-
-.csy-row-2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-}
-
-.csy-btn-row {
-    display: flex;
-    gap: 8px;
-    margin-top: 10px;
-}
+.csy-check { display: flex; align-items: center; gap: 6px; font-size: 12px; color: #374151; margin: 6px 0; cursor: pointer; }
+.csy-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.csy-btn-row { display: flex; gap: 8px; margin-top: 10px; }
 
 .csy-mini-btn {
     border: 1px solid #d1d5db;
@@ -981,38 +1267,26 @@
     color: #374151;
     font-size: 12px;
     padding: 5px 10px;
-    border-radius: 4px;
+    border-radius: 6px;
     cursor: pointer;
 }
-
-.csy-mini-btn:hover {
-    background: #f3f4f6;
-}
-
 .csy-primary-btn {
     width: 100%;
     border: none;
     background: #07c160;
     color: #fff;
     font-size: 13px;
-    font-weight: 500;
+    font-weight: 600;
     padding: 8px;
-    border-radius: 5px;
+    border-radius: 6px;
     cursor: pointer;
     margin-top: 8px;
 }
-
-.csy-danger-link {
-    border: none;
-    background: transparent;
-    color: #fa5151;
-    font-size: 12px;
-    cursor: pointer;
-}
+.csy-danger-link { border: none; background: transparent; color: #fa5151; font-size: 12px; cursor: pointer; }
 
 .csy-busy-pill {
     align-self: center;
-    background: rgba(0, 0, 0, 0.7);
+    background: rgba(0, 0, 0, 0.72);
     color: #fff;
     font-size: 11px;
     padding: 4px 12px;
@@ -1025,7 +1299,7 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    background: rgba(17, 24, 39, 0.88);
+    background: rgba(17, 24, 39, 0.9);
     color: #fff;
     padding: 10px 18px;
     border-radius: 8px;
@@ -1034,19 +1308,6 @@
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
     pointer-events: none;
 }
-
-.csy-toast-error {
-    background: rgba(220, 38, 38, 0.92);
-}
-
-.csy-toast-success {
-    background: rgba(5, 150, 105, 0.92);
-}
-
-.csy-empty {
-    text-align: center;
-    color: #94a3b8;
-    font-size: 13px;
-    padding: 30px 16px;
-    line-height: 1.6;
-}
+.csy-toast-error { background: rgba(220, 38, 38, 0.92); }
+.csy-toast-success { background: rgba(5, 150, 105, 0.92); }
+.csy-empty { text-align: center; color: #94a3b8; font-size: 13px; padding: 30px 16px; line-height: 1.6; }
