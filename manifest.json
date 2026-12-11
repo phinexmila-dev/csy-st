@@ -11,5 +11,5 @@
     "homePage": "https://github.com/phinexmila-dev/csy-st",
     "auto_update": false,
     "hooks": { "disable": "onDisable", "enable": "onEnable" },
-    "minimum_client_version": "1.19.1"
+    "minimum_client_version": "1.14.0"
 }
