@@ -88,21 +88,33 @@ export function buildCharacterBasePrompt({
         sections.push(`## 线上小手机补充设定\n${charExtra.onlineExtraLore.trim()}`);
     }
 
-    // 4. Offline Plot Context (Strictly Read-Only from BaiBaiBook & ST Recent Floors)
+    // 4. Offline Plot Context (Strictly Read-Only from BaiBaiBook and/or ST Native Floors with Regex)
     const offlineParts = [];
-    if (settings?.sync?.includeBaiBaiBook !== false && baibaiContext?.available && baibaiContext?.chatMatched && baibaiContext?.formattedContext) {
+    const preferNative = settings?.sync?.offlineSource === 'st_native';
+    const hasBaiBai = !preferNative && settings?.sync?.includeBaiBaiBook !== false && baibaiContext?.available && baibaiContext?.chatMatched && baibaiContext?.formattedContext;
+    if (hasBaiBai) {
         offlineParts.push(baibaiContext.formattedContext.slice(0, 14000));
         if (!baibaiContext.coverage?.complete) offlineParts.push('柏宝书尚未完整覆盖当前剧情；不以缺失或旧摘要补写事实，发生冲突以当前选中楼层为准。');
     }
-    if (settings?.sync?.includeStRecentFloors !== false && Array.isArray(recentStFloors) && recentStFloors.length > 0) {
+    const allowFloors = Array.isArray(recentStFloors) && recentStFloors.length > 0 && (
+        settings?.sync?.includeStRecentFloors !== false
+        || (!preferNative && settings?.sync?.includeBaiBaiBook !== false && !baibaiContext?.available)
+    );
+    if (allowFloors) {
         const floorText = recentStFloors
             .map(f => `[第${f.floor}楼] ${f.name}: ${f.text.slice(0, 500)}`)
             .join('\n');
-        offlineParts.push(`最近酒馆线下剧情原文（只读参考，延续当前情绪与近况）：\n${floorText}`);
+        const floorLabel = hasBaiBai
+            ? '最近酒馆线下剧情原文（只读参考，已过滤隐藏与 Regex）：'
+            : '当前酒馆线下楼层（原生上下文，已过滤隐藏楼层与 Regex 裁剪内容）：';
+        offlineParts.push(`${floorLabel}\n${floorText}`);
     }
     if (offlineParts.length > 0) {
+        const heading = hasBaiBai
+            ? '## 线下剧情记忆（来自酒馆与柏宝书 · 只读参考）'
+            : '## 线下剧情上下文（来自酒馆当前楼层 · 只读参考）';
         sections.push(
-            `## 线下剧情记忆（来自酒馆与柏宝书 · 只读参考）\n以下内容是你们在线下刚经历或此前发生过的事，请自然记得它们；但现在是在手机上聊天，不要重演线下场景。\n\n${offlineParts.join('\n\n')}`
+            `${heading}\n以下内容是你们在线下刚经历或此前发生过的事，请自然记得它们；但现在是在手机上聊天，不要重演线下场景。\n\n${offlineParts.join('\n\n')}`
         );
     }
 

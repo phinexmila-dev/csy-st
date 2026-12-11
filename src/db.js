@@ -50,9 +50,11 @@ export const DEFAULT_SETTINGS = {
         voice: '',
     },
     sync: {
+        offlineSource: 'baibai', // 'baibai' (未开启时自动回退酒馆原生楼层) | 'st_native' (酒馆原生上下文含 Regex)
         includeStWorldInfo: true,
         includeBaiBaiBook: true,
         includeStRecentFloors: true,
+        applyStRegex: true,
         stRecentFloorsCount: 6,
         onlineContextCount: 30,
         onlineMemoryRecallCount: 6,

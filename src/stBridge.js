@@ -13,6 +13,7 @@ const REGEX_LITERAL_RE = /^\/(.+)\/([gimsuy]*)$/;
 
 let cachedPersonasModule = null;
 let cachedWorldInfoModule = null;
+let cachedRegexModule = null;
 let readOnlyModulesPromise = null;
 
 function normalizeId(value) {
@@ -49,32 +50,38 @@ export async function primeSTReadOnlyModules(overrides = null) {
         return {
             personas: overrides.personas ?? null,
             worldInfo: overrides.worldInfo ?? null,
+            regex: overrides.regex ?? null,
         };
     }
 
-    if (cachedPersonasModule || cachedWorldInfoModule) {
+    if (cachedPersonasModule || cachedWorldInfoModule || cachedRegexModule) {
         return {
             personas: cachedPersonasModule,
             worldInfo: cachedWorldInfoModule,
+            regex: cachedRegexModule,
         };
     }
 
     if (!isSTBrowserRuntime()) {
-        return { personas: null, worldInfo: null };
+        return { personas: null, worldInfo: null, regex: null };
     }
 
     if (!readOnlyModulesPromise) {
         const personasPath = '/scripts/personas.js';
         const worldInfoPath = '/scripts/world-info.js';
+        const regexPath = '/scripts/extensions/regex/engine.js';
         readOnlyModulesPromise = Promise.all([
             import(/* @vite-ignore */ personasPath).catch(() => null),
             import(/* @vite-ignore */ worldInfoPath).catch(() => null),
-        ]).then(([personas, worldInfo]) => {
+            import(/* @vite-ignore */ regexPath).catch(() => null),
+        ]).then(([personas, worldInfo, regex]) => {
             cachedPersonasModule = personas || null;
             cachedWorldInfoModule = worldInfo || null;
+            cachedRegexModule = regex || null;
             return {
                 personas: cachedPersonasModule,
                 worldInfo: cachedWorldInfoModule,
+                regex: cachedRegexModule,
             };
         });
     }
@@ -441,13 +448,21 @@ export function getRecentSTFloors(limit = 6, options = {}) {
         includeHidden = false,
         includePrivate = false,
         includeOmitted = false,
+        applyRegex = true,
+        stModules = null,
         role = 'all',
         minFloor = 0,
         maxFloor = Infinity,
         maxCharsPerFloor = 0,
     } = options && typeof options === 'object' ? options : {};
 
-    const visible = [];
+    const regexMod = stModules?.regex || cachedRegexModule;
+    const regexFn = typeof regexMod?.getRegexedString === 'function'
+        ? regexMod.getRegexedString
+        : (typeof ctx.getRegexedString === 'function' ? ctx.getRegexedString : null);
+    const regexPlacement = regexMod?.regex_placement || { USER_INPUT: 1, AI_OUTPUT: 2 };
+
+    const rawVisible = [];
     for (let i = 0; i < ctx.chat.length; i++) {
         if (i < minFloor || i > maxFloor) continue;
         const m = ctx.chat[i];
@@ -480,18 +495,52 @@ export function getRecentSTFloors(limit = 6, options = {}) {
         if (role === 'assistant' && isUser) continue;
 
         const rawText = hasValidSwipe ? m.swipes[m.swipe_id] : (typeof m.mes === 'string' ? m.mes : '');
-        let text = String(rawText).trim();
+        const initialText = String(rawText).trim();
+        if (!initialText) continue;
+
+        rawVisible.push({
+            floor: i,
+            isUser,
+            name: normalizeId(m.name) || (isUser ? (normalizeId(ctx.name1) || 'User') : (normalizeId(ctx.name2) || charState.name || 'Char')),
+            rawText: initialText,
+            sendDate: swipeInfo?.send_date || m.send_date || '',
+        });
+    }
+
+    const visible = [];
+    const totalVisible = rawVisible.length;
+    for (let idx = 0; idx < totalVisible; idx++) {
+        const item = rawVisible[idx];
+        let text = item.rawText;
+
+        if (applyRegex !== false && regexFn) {
+            const depth = totalVisible - 1 - idx;
+            const placement = item.isUser ? (regexPlacement.USER_INPUT ?? 1) : (regexPlacement.AI_OUTPUT ?? 2);
+            try {
+                const processed = regexFn(text, placement, {
+                    characterOverride: item.isUser ? undefined : item.name,
+                    isPrompt: true,
+                    depth,
+                });
+                if (typeof processed === 'string') {
+                    text = processed.trim();
+                }
+            } catch {
+                // Keep raw text if a user regex throws
+            }
+        }
+
         if (!text) continue;
         if (Number.isFinite(maxCharsPerFloor) && maxCharsPerFloor > 0 && text.length > maxCharsPerFloor) {
             text = text.slice(0, Math.floor(maxCharsPerFloor));
         }
 
         visible.push({
-            floor: i,
-            isUser,
-            name: normalizeId(m.name) || (isUser ? (normalizeId(ctx.name1) || 'User') : (normalizeId(ctx.name2) || charState.name || 'Char')),
+            floor: item.floor,
+            isUser: item.isUser,
+            name: item.name,
             text,
-            sendDate: swipeInfo?.send_date || m.send_date || '',
+            sendDate: item.sendDate,
         });
     }
 

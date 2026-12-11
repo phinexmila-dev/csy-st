@@ -89,3 +89,45 @@ test('temporarily empty authoritative host selection must not resurrect cached c
     ctx.getCurrentChatId=()=>'';await c.refreshAll();assert.equal(c.state.scopeKey,'');
     await assert.rejects(c.sendUserMessage('not allowed'));assert.equal(calls.length,0);
 });
+
+test('when BaiBaiBook is not enabled, falls back to current ST floors with hidden and Regex-trimmed parts excluded',async()=>{
+    delete globalThis.STBaiBaiBook;
+    ctx.chat = [
+        { name: '苏宁', is_user: false, is_system: true, mes: 'HIDDEN-SYSTEM-FLOOR' },
+        { name: '苏宁', is_user: false, mes: '<thinking>REGEX-STRIPPED-THOUGHT</thinking>Visible bakery talk.' },
+        { name: '苏宁', is_user: false, mes: '<thinking>ONLY-STRIPPED-CONTENT</thinking>' },
+    ];
+    ctx.getRegexedString = (text, placement, opts) => {
+        assert.equal(opts.isPrompt, true);
+        return text.replace(/<thinking>[\s\S]*?<\/thinking>/g, '').trim();
+    };
+    await db.saveSettings({ sync: { offlineSource: 'baibai', includeBaiBaiBook: true, includeStRecentFloors: false, applyStRegex: true } });
+    await c.refreshAll();
+    assert.equal(c.state.effectiveOfflineMode, 'st_native_fallback');
+    assert.equal(c.state.recentStFloors.length, 1);
+    assert.equal(c.state.recentStFloors[0].text, 'Visible bakery talk.');
+    await c.triggerCharReply();
+    const sys = calls.at(-1).body.messages[0].content;
+    assert.ok(sys.includes('Visible bakery talk.'));
+    assert.ok(!sys.includes('HIDDEN-SYSTEM-FLOOR'));
+    assert.ok(!sys.includes('REGEX-STRIPPED-THOUGHT'));
+    assert.ok(!sys.includes('ONLY-STRIPPED-CONTENT'));
+});
+
+test('selecting st_native offlineSource skips BaiBaiBook and sends Regex-filtered ST floors',async()=>{
+    let bbsReads = 0;
+    globalThis.STBaiBaiBook.getSnapshot = () => { bbsReads++; throw Error('must not read BaiBaiBook in st_native mode'); };
+    ctx.chat = [
+        { name: '苏宁', is_user: false, mes: '[status]CUT-BY-REGEX[/status]下午在店里烤面包。' },
+    ];
+    ctx.getRegexedString = text => text.replace(/\[status\][\s\S]*?\[\/status\]/g, '').trim();
+    await db.saveSettings({ sync: { offlineSource: 'st_native', includeBaiBaiBook: true, includeStRecentFloors: true, applyStRegex: true } });
+    await c.refreshAll();
+    assert.equal(bbsReads, 0);
+    assert.equal(c.state.effectiveOfflineMode, 'st_native');
+    await c.triggerCharReply();
+    const sys = calls.at(-1).body.messages[0].content;
+    assert.ok(sys.includes('下午在店里烤面包。'));
+    assert.ok(!sys.includes('CUT-BY-REGEX'));
+    assert.ok(!sys.includes('OFFLINE-book-shop'));
+});

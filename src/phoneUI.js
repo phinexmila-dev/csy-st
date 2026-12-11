@@ -172,8 +172,12 @@ export class PhoneUI {
 
         // Status bar pill
         const pill = this.root.querySelector('.csy-st-char-pill');
-        const bbsDot = st.baibai?.available && st.baibai?.chatMatched ? '🟢 柏宝书' : '⚪ 未连柏宝书';
-        pill.textContent = `${st.charState.name} · ${bbsDot}`;
+        const modeDot = st.effectiveOfflineMode === 'baibai'
+            ? '🟢 柏宝书'
+            : (st.effectiveOfflineMode === 'st_native'
+                ? '📄 酒馆原生'
+                : (st.effectiveOfflineMode === 'st_native_fallback' ? '📄 原生楼层(自动)' : '⚪ 仅线上'));
+        pill.textContent = `${st.charState.name} · ${modeDot}`;
 
         // Active dock highlight
         this.root.querySelectorAll('.csy-st-dock button').forEach(btn => {
@@ -264,7 +268,7 @@ export class PhoneUI {
                 <div class="csy-card csy-sync-summary">
                     <div class="csy-section-title">线上 / 线下边界状态</div>
                     <div class="csy-kv"><span>线上记忆库</span><b>仅存小手机互动（${st.onlineMemories.length} 条）</b></div>
-                    <div class="csy-kv"><span>柏宝书线下记忆</span><b>${st.baibai?.available ? (st.baibai.chatMatched ? `只读已连接 (rev ${esc(st.baibai.revision ?? '-')})` : '聊天未匹配') : '未检测到插件'}</b></div>
+                    <div class="csy-kv"><span>线下剧情来源</span><b>${st.effectiveOfflineMode === 'baibai' ? `柏宝书只读 (rev ${esc(st.baibai.revision ?? '-')})` : (st.effectiveOfflineMode === 'st_native' ? `酒馆原生楼层 (${st.recentStFloors.length} 楼 · 含 Regex)` : (st.effectiveOfflineMode === 'st_native_fallback' ? `未检测到柏宝书 → 已切为酒馆当前楼层 (${st.recentStFloors.length} 楼)` : (st.baibai?.available ? '柏宝书聊天未匹配' : '未启用线下上下文')))}</b></div>
                     <div class="csy-kv"><span>酒馆世界书</span><b>${st.worldInfo.bookNames.length ? esc(st.worldInfo.bookNames.join('、')) : '当前无绑定世界书'}</b></div>
                     <div class="csy-kv"><span>API 路由</span><b>独立主/副 API（不走酒馆内置）</b></div>
                 </div>
@@ -443,7 +447,7 @@ export class PhoneUI {
                                 <b>柏宝书只读对接状态</b>
                                 <span class="csy-chip">${bbs?.available ? (bbs.chatMatched ? '已连接' : '会话不匹配') : '未检测到'}</span>
                             </div>
-                            ${!bbs?.available ? `<div class="csy-hint">未检测到 <code>globalThis.STBaiBaiBook</code>。请在酒馆安装并启用柏宝书插件，或仅使用最近酒馆楼层只读参考。</div>` : ''}
+                            ${!bbs?.available ? `<div class="csy-hint">${st.settings.sync?.offlineSource === 'st_native' ? '当前已选择「酒馆原生上下文（含 Regex）」，不读取柏宝书。' : `未检测到 <code>globalThis.STBaiBaiBook</code>（柏宝书未开启），已自动改为发送当前酒馆可见楼层（当前 ${st.recentStFloors.length} 楼，已过滤隐藏楼层与 Regex 裁剪内容）。`}</div>` : ''}
                             ${bbs?.available && bbs.chatMatched ? `
                                 <div class="csy-kv"><span>版本 / 修订</span><b>API v${esc(bbs.apiVersion)} · rev ${esc(bbs.revision ?? '-')}</b></div>
                                 <div class="csy-kv"><span>覆盖完整性</span><b>${bbs.coverage.complete ? '✅ 完整' : `⚠️ ${esc(coverageMessage(bbs))}`}</b></div>
@@ -800,13 +804,19 @@ export class PhoneUI {
                     <div class="csy-card">
                         <div class="csy-section-title">🔗 同步与交互开关</div>
                         <div class="csy-hint">生成时，勾选的剧情、角色资料以及关联的线上对话会发送到你填写的模型服务。归档只发送线上对话；朗读只发送选中的角色消息。不使用酒馆生成接口。</div>
+                        <label class="csy-label" for="s-sync-source">线下剧情来源</label>
+                        <select id="s-sync-source">
+                            <option value="baibai" ${(s.sync.offlineSource || 'baibai') === 'baibai' ? 'selected' : ''}>柏宝书（未开启时自动改发酒馆当前楼层）</option>
+                            <option value="st_native" ${s.sync.offlineSource === 'st_native' ? 'selected' : ''}>酒馆原生上下文（可见楼层 + Regex）</option>
+                        </select>
                         <label class="csy-check"><input id="s-sync-wi" type="checkbox" ${s.sync.includeStWorldInfo ? 'checked' : ''}> 自动读取酒馆世界书</label>
-                        <label class="csy-check"><input id="s-sync-bbs" type="checkbox" ${s.sync.includeBaiBaiBook ? 'checked' : ''}> 只读注入柏宝书线下记忆</label>
-                        <label class="csy-check"><input id="s-sync-floors" type="checkbox" ${s.sync.includeStRecentFloors ? 'checked' : ''}> 只读附带酒馆末尾最近原文楼层</label>
+                        <label class="csy-check"><input id="s-sync-bbs" type="checkbox" ${s.sync.includeBaiBaiBook ? 'checked' : ''}> 启用柏宝书线下记忆（选「柏宝书」时生效）</label>
+                        <label class="csy-check"><input id="s-sync-floors" type="checkbox" ${s.sync.includeStRecentFloors ? 'checked' : ''}> 附带酒馆当前可见楼层（隐藏楼层不发送）</label>
+                        <label class="csy-check"><input id="s-sync-regex" type="checkbox" ${s.sync.applyStRegex !== false ? 'checked' : ''}> 套用酒馆 Regex（被 Regex 剪走的内容不发送）</label>
                         <label class="csy-check"><input id="s-beh-auto" type="checkbox" ${s.behavior.autoReplyOnSend ? 'checked' : ''}> 发送消息后自动触发回复（关闭则点 ⚡ 回复）</label>
                         <label class="csy-check"><input id="s-beh-iv" type="checkbox" ${s.behavior.enableInnerVoice ? 'checked' : ''}> 回复后用副 API 生成「心声」</label>
                         <div class="csy-row-2">
-                            <div><label class="csy-label">酒馆末尾楼层数</label><input id="s-sync-floor-cnt" type="number" min="0" max="20" value="${esc(s.sync.stRecentFloorsCount)}"></div>
+                            <div><label class="csy-label">酒馆楼层数</label><input id="s-sync-floor-cnt" type="number" min="0" max="30" value="${esc(s.sync.stRecentFloorsCount)}"></div>
                             <div><label class="csy-label">线上上下文条数</label><input id="s-sync-ctx-cnt" type="number" min="4" max="100" value="${esc(s.sync.onlineContextCount)}"></div>
                         </div>
                     </div>
@@ -855,10 +865,12 @@ export class PhoneUI {
                 apiKey: container.querySelector('#s-tts-key').value.trim(), model: container.querySelector('#s-tts-model').value.trim() || 'tts-1', voice: container.querySelector('#s-tts-voice').value.trim(),
             },
             sync: {
+                offlineSource: container.querySelector('#s-sync-source').value === 'st_native' ? 'st_native' : 'baibai',
                 includeStWorldInfo: container.querySelector('#s-sync-wi').checked,
                 includeBaiBaiBook: container.querySelector('#s-sync-bbs').checked,
                 includeStRecentFloors: container.querySelector('#s-sync-floors').checked,
-                stRecentFloorsCount: num('#s-sync-floor-cnt', 6, 0, 20),
+                applyStRegex: container.querySelector('#s-sync-regex').checked,
+                stRecentFloorsCount: num('#s-sync-floor-cnt', 6, 0, 30),
                 onlineContextCount: num('#s-sync-ctx-cnt', 30, 4, 100),
             },
             behavior: {

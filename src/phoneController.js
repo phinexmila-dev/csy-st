@@ -21,7 +21,7 @@ function hostIdentity() {
     return { charState, userPersona, scopeKey: makeScope(charState, userPersona) };
 }
 function blank(id) {
-    return { ...id, ...emptyOnline(), charExtra: structuredClone(db.DEFAULT_CHAR_EXTRA), baibai: noBook(), worldInfo: noWorld(), recentStFloors: [] };
+    return { ...id, ...emptyOnline(), charExtra: structuredClone(db.DEFAULT_CHAR_EXTRA), baibai: noBook(), worldInfo: noWorld(), recentStFloors: [], effectiveOfflineMode: 'none' };
 }
 const floorSignature = list => JSON.stringify(list.map(f => [f.floor, f.name, f.text]));
 function asRecord(raw, fallback) {
@@ -60,12 +60,28 @@ export class PhoneController {
         if (hostIdentity().scopeKey !== key) throw changed();
         if (!key) return { ...blank(id), settings };
         const sync = settings.sync;
-        const recentStFloors = offline && sync.includeStRecentFloors ? getRecentSTFloors(sync.stRecentFloorsCount) : [];
         const host = getSTContext();
-        const baibai = offline && sync.includeBaiBaiBook ? readBaiBaiOfflineContext(id.charState.chatId, {
+        const preferNative = sync.offlineSource === 'st_native';
+        const wantsBaiBai = offline && !preferNative && sync.includeBaiBaiBook !== false;
+        const baibai = wantsBaiBai ? readBaiBaiOfflineContext(id.charState.chatId, {
             expectedGroupId: id.charState.groupId || '', expectedCharacterName: id.charState.isGroup ? '' : host?.name2,
             expectedChatLength: Array.isArray(host?.chat) ? host.chat.length : undefined,
         }) : noBook();
+        const baibaiActive = Boolean(baibai.available && baibai.chatMatched);
+        // When BaiBaiBook is selected but not enabled/detected, automatically fall back to current ST floors (hidden & Regex filtered).
+        const fallbackToNative = wantsBaiBai && !baibai.available;
+        const floorLimit = Math.max(0, Number(sync.stRecentFloorsCount ?? 6));
+        const shouldReadFloors = offline && (
+            (preferNative && sync.includeStRecentFloors !== false)
+            || fallbackToNative
+            || (!preferNative && sync.includeStRecentFloors)
+        );
+        const recentStFloors = shouldReadFloors
+            ? getRecentSTFloors(floorLimit || (fallbackToNative ? 6 : 0), { applyRegex: sync.applyStRegex !== false })
+            : [];
+        const effectiveOfflineMode = !offline ? 'none'
+            : (preferNative ? (shouldReadFloors ? 'st_native' : 'none')
+                : (baibaiActive ? 'baibai' : (fallbackToNative ? 'st_native_fallback' : (shouldReadFloors ? 'st_native' : 'none'))));
         const [charExtra, messages, onlineMemories, moments, diaries, newspapers, phoneChecks] = await Promise.all([
             db.getCharExtra(id.charState.charKey), db.getMessages(key), db.getOnlineMemories(key), db.getMoments(key), db.getDiaries(key), db.getNewspapers(key), db.getPhoneChecks(key),
         ]);
@@ -73,7 +89,7 @@ export class PhoneController {
         const search = [query ?? '', ...messages.slice(-4).map(m => m.content), ...recentStFloors.slice(-3).map(f => f.text)].join('\n').slice(-12000);
         const worldInfo = offline && sync.includeStWorldInfo ? await getActiveWorldInfoEntries({ queryText: search }) : noWorld();
         if (hostIdentity().scopeKey !== key) throw changed();
-        return { ...id, settings, charExtra, messages, onlineMemories, moments, diaries, newspapers, phoneChecks, recentStFloors, baibai, worldInfo };
+        return { ...id, settings, charExtra, messages, onlineMemories, moments, diaries, newspapers, phoneChecks, recentStFloors, baibai, worldInfo, effectiveOfflineMode };
     }
     async refreshAll() {
         this.observeHost();
@@ -97,12 +113,13 @@ export class PhoneController {
             const stamp = floorSignature(s.recentStFloors);
             const guard = () => {
                 if (epoch !== this.epoch || abort.signal.aborted || hostIdentity().scopeKey !== key) throw changed();
-                if (offline && s.settings.sync.includeStRecentFloors && floorSignature(getRecentSTFloors(s.settings.sync.stRecentFloorsCount)) !== stamp) throw changed();
+                if (offline && s.recentStFloors.length > 0 && floorSignature(getRecentSTFloors(Math.max(1, Number(s.settings.sync.stRecentFloorsCount ?? 6) || 6), { applyRegex: s.settings.sync.applyStRegex !== false })) !== stamp) throw changed();
             };
             const guardedFetch = async (url, init = {}) => {
                 guard();
                 const signal = init.signal && typeof AbortSignal.any === 'function' ? AbortSignal.any([init.signal, abort.signal]) : (init.signal || abort.signal);
-                const response = await this.fetchImpl(url, { ...init, signal });
+                const fn = this.fetchImpl;
+                const response = await fn.call(globalThis, url, { ...init, signal });
                 guard(); return response;
             };
             const model = async (role, messages, maxTokens) => {
