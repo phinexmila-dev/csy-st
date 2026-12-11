@@ -5,11 +5,12 @@
  */
 
 const DB_NAME = 'csy_st_phone_db_v1';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 const STORES = [
     'settings',
     'charExtras',
+    'contacts',
     'messages',
     'onlineMemories',
     'moments',
@@ -123,7 +124,7 @@ function openDB() {
             for (const name of STORES) {
                 if (!db.objectStoreNames.contains(name)) {
                     const store = db.createObjectStore(name, { keyPath: 'id' });
-                    if (['messages', 'onlineMemories', 'moments', 'diaries', 'newspapers', 'phoneChecks'].includes(name)) {
+                    if (['contacts', 'messages', 'onlineMemories', 'moments', 'diaries', 'newspapers', 'phoneChecks'].includes(name)) {
                         store.createIndex('by_charKey', 'charKey', { unique: false });
                     }
                 }
@@ -249,6 +250,42 @@ export async function saveCharExtra(charKey, partial) {
     const next = { ...current, ...partial, id: charKey, updatedAt: Date.now() };
     await idbPut('charExtras', next);
     return next;
+}
+
+// --- Contacts (per ST world/chat scope, for simulator & multi-character cards) ---
+export async function getContacts(scopeKey) {
+    const rows = await idbGetByCharKey('contacts', scopeKey);
+    return rows.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
+}
+
+export async function saveContact(scopeKey, contact) {
+    const name = String(contact?.name || '').trim();
+    if (!name) throw new Error('联系人名称不能为空。');
+    const record = {
+        id: contact.id || genId('ct'),
+        charKey: scopeKey,
+        kind: contact.kind === 'group' ? 'group' : 'contact',
+        name,
+        alias: String(contact.alias || '').trim(),
+        persona: String(contact.persona || '').trim(),
+        lifeProfile: String(contact.lifeProfile || ''),
+        onlineExtraLore: String(contact.onlineExtraLore || ''),
+        voiceId: String(contact.voiceId || '').trim(),
+        bubbleColor: /^#[0-9a-f]{6}$/i.test(contact.bubbleColor || '') ? contact.bubbleColor : '#6366f1',
+        avatarUrl: String(contact.avatarUrl || '').trim(),
+        members: Array.isArray(contact.members) ? contact.members.map(String).filter(Boolean) : [],
+        source: String(contact.source || 'manual'),
+        isHostDefault: Boolean(contact.isHostDefault),
+        hidden: Boolean(contact.hidden),
+        createdAt: Number.isFinite(contact.createdAt) ? contact.createdAt : Date.now(),
+        updatedAt: Date.now(),
+    };
+    await idbPut('contacts', record);
+    return record;
+}
+
+export async function deleteContact(id) {
+    await idbDelete('contacts', id);
 }
 
 // --- Online Messages (strictly online phone chat) ---
@@ -436,7 +473,16 @@ export async function exportAllData({ includeApiKeys = false } = {}) {
 export async function importAllData(dump) {
     if (dump?.schema !== 'csy-st-backup-v1' || !dump.stores || typeof dump.stores !== 'object') throw new Error('不是 CSY 小手机备份。');
     const validated = [];
-    const fields = { charExtras: Object.keys(DEFAULT_CHAR_EXTRA), messages: ['role','type','content','innerVoice','meta'], onlineMemories: ['date','title','content','mood','sourceMsgIds','embedding','scope'], moments: ['authorName','content','location','mood','liked','comments'], diaries: ['date','userEntry','charReply','mood'], newspapers: ['date','title','content','kind'], phoneChecks: ['notes','searches','drafts','music','summary'] };
+    const fields = {
+        charExtras: Object.keys(DEFAULT_CHAR_EXTRA),
+        contacts: ['kind','name','alias','persona','lifeProfile','onlineExtraLore','voiceId','bubbleColor','avatarUrl','members','source','isHostDefault','hidden'],
+        messages: ['role','type','content','innerVoice','meta'],
+        onlineMemories: ['date','title','content','mood','sourceMsgIds','embedding','scope'],
+        moments: ['authorName','content','location','mood','liked','comments'],
+        diaries: ['date','userEntry','charReply','mood'],
+        newspapers: ['date','title','content','kind'],
+        phoneChecks: ['notes','searches','drafts','music','summary'],
+    };
     for (const store of Object.keys(fields)) {
         const rows = dump.stores[store] ?? [];
         if (!Array.isArray(rows) || rows.length > 100000) throw new Error('备份记录格式无效。');
@@ -444,10 +490,12 @@ export async function importAllData(dump) {
             if (!r || typeof r.id !== 'string' || r.id.length > 4096) throw new Error('备份记录缺少标识。');
             if (store !== 'charExtras') {
                 let scope; try { scope = JSON.parse(r.charKey); } catch { /* A legacy character-only row has no trustworthy chat attribution. */ }
-                if (!/^[A-Za-z0-9_-]{1,150}$/.test(r.id) || !Array.isArray(scope) || scope.length !== 3 || !scope.every(v => typeof v === 'string' && v.length)) throw new Error('备份缺少有效的聊天/身份归属，未导入。');
+                const validScopeLen = store === 'contacts' ? (scope?.length === 3) : (scope?.length === 3 || scope?.length === 4);
+                if (!/^[A-Za-z0-9_-]{1,150}$/.test(r.id) || !Array.isArray(scope) || !validScopeLen || !scope.every(v => typeof v === 'string' && v.length)) throw new Error('备份缺少有效的聊天/身份归属，未导入。');
             }
             const row = { id: r.id, ...(store === 'charExtras' ? {} : { charKey: r.charKey }), createdAt: Number.isFinite(r.createdAt) ? r.createdAt : Date.now() };
             for (const k of fields[store]) if (Object.hasOwn(r,k)) row[k] = r[k];
+            if (store === 'contacts' && (typeof row.name !== 'string' || !row.name.trim())) throw new Error('备份中的联系人无效。');
             if (store === 'messages' && (!['user','assistant'].includes(row.role) || typeof row.content !== 'string')) throw new Error('备份中的消息无效。');
             if (store === 'onlineMemories') { row.scope = 'online'; row.sourceMsgIds = Array.isArray(row.sourceMsgIds) ? row.sourceMsgIds : []; }
             if (store === 'charExtras') for (const k of fields.charExtras) row[k] = typeof row[k] === 'string' ? row[k] : DEFAULT_CHAR_EXTRA[k];

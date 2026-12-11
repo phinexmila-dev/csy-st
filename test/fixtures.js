@@ -21,6 +21,7 @@ export function mockProvider(calls) {
         const body = JSON.parse(init.body); calls.push({url:String(url),body}); const u = body.messages?.at(-1).content || '';
         if (String(url).endsWith('/audio/speech')) return new Response(new Uint8Array([1,2,3]), {headers:{'content-type':'audio/mpeg'}});
         if (String(url).endsWith('/embeddings')) return Response.json({data:[{embedding:[0.6,0.8]}]});
+        if (body.messages[0].content.includes('具体出场角色/NPC')) return completion('{"contacts":[{"name":"林川","persona":"同班同学，擅长摄影"}]}');
         if (body.messages[0].content.includes('线上记忆归档')) return completion('{"title":"周末约定","content":"线上约好周六通话"}');
         if (u.includes('朋友圈动态')) return completion('{"content":"今天有新面包","mood":"开心"}');
         if (u.includes('生活切片') || u.includes('未发出去') || u.includes('搜索记录')) return completion('{"notes":["买花"]}');

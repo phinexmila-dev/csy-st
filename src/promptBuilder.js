@@ -43,6 +43,8 @@ export function recallOnlineMemories({ memories, queryText = '', queryEmbedding 
 export function buildCharacterBasePrompt({
     charState,
     charExtra,
+    activeContact = null,
+    phoneGroup = null,
     userPersona,
     userExtras,
     worldInfoEntries = [],
@@ -52,25 +54,53 @@ export function buildCharacterBasePrompt({
     settings,
 }) {
     const userName = userExtras?.nicknameOverride?.trim() || userPersona?.name || 'User';
-    const charName = charState?.name || '角色';
+    const hostCardName = charState?.name || '角色';
+    const isCustomContact = Boolean(activeContact && !activeContact.isHostDefault);
+    const charName = isCustomContact
+        ? (activeContact.alias?.trim() || activeContact.name || hostCardName)
+        : (charState?.name || '角色');
     const sections = [];
 
     sections.push(
         `你正在手机聊天软件（CSY 小手机）里与「${userName}」进行线上互动。请完全以「${charName}」的身份、口吻和性格自然交流，像真人发手机消息一样回复，不要使用舞台剧本格式或旁白（除非角色本来就习惯这样发消息）。`
     );
 
-    // 1. Character Card (synced from ST)
-    const charParts = [];
-    if (charState?.description) charParts.push(`角色设定：\n${charState.description}`);
-    if (charState?.personality) charParts.push(`性格特点：\n${charState.personality}`);
-    if (charState?.isGroup && charState.groupName) {
-        sections.push(`这是「${charState.groupName}」的手机群聊。只代表「${charName}」发言，不替其他成员或用户说话。`);
-    }
-    if (charState?.mesExample) charParts.push(`口吻示例：\n${charState.mesExample.slice(0, 2400)}`);
-    if (charState?.scenario) charParts.push(`基础背景：\n${charState.scenario}`);
-    if (charExtra?.lifeProfile) charParts.push(`生活底稿（日常习惯与作息）：\n${charExtra.lifeProfile}`);
-    if (charParts.length > 0) {
-        sections.push(`## 角色资料（同步自酒馆）\n${charParts.join('\n\n')}`);
+    // 1. Identity lock for custom contact / phone group inside a simulator or multi-character card
+    if (isCustomContact) {
+        const contactParts = [
+            `重要：你现在只扮演「${charName}」本人，不是酒馆卡片名「${hostCardName}」，也不是系统旁白、主持人或模拟器面板。不要输出模拟器状态栏、选项列表或替其他角色发言，只以「${charName}」的个人身份发手机消息。`,
+        ];
+        if (phoneGroup) {
+            const memberNames = (phoneGroup.memberNames || []).join('、');
+            contactParts.push(`这是手机群聊「${phoneGroup.name}」（群成员：${memberNames || charName}）。本条消息只代表「${charName}」发言，不替其他成员或用户说话。`);
+        }
+        if (activeContact.persona) contactParts.push(`角色简介与关系：\n${activeContact.persona}`);
+        if (activeContact.lifeProfile || charExtra?.lifeProfile) {
+            contactParts.push(`生活底稿（日常习惯与作息）：\n${activeContact.lifeProfile || charExtra.lifeProfile}`);
+        }
+        sections.push(`## 当前扮演的唯一身份：${charName}\n${contactParts.join('\n\n')}`);
+
+        const worldCardParts = [];
+        if (charState?.description) worldCardParts.push(`世界/多人卡设定：\n${charState.description}`);
+        if (charState?.personality) worldCardParts.push(`补充设定：\n${charState.personality}`);
+        if (charState?.scenario) worldCardParts.push(`基础背景：\n${charState.scenario}`);
+        if (worldCardParts.length > 0) {
+            sections.push(`## 所属世界与多人卡背景（来自酒馆卡「${hostCardName}」· 仅供提取「${charName}」设定与共同世界观）\n${worldCardParts.join('\n\n')}`);
+        }
+    } else {
+        // Standard single-character or ST native group card
+        const charParts = [];
+        if (charState?.description) charParts.push(`角色设定：\n${charState.description}`);
+        if (charState?.personality) charParts.push(`性格特点：\n${charState.personality}`);
+        if (charState?.isGroup && charState.groupName) {
+            sections.push(`这是「${charState.groupName}」的手机群聊。只代表「${charName}」发言，不替其他成员或用户说话。`);
+        }
+        if (charState?.mesExample) charParts.push(`口吻示例：\n${charState.mesExample.slice(0, 2400)}`);
+        if (charState?.scenario) charParts.push(`基础背景：\n${charState.scenario}`);
+        if (charExtra?.lifeProfile) charParts.push(`生活底稿（日常习惯与作息）：\n${charExtra.lifeProfile}`);
+        if (charParts.length > 0) {
+            sections.push(`## 角色资料（同步自酒馆）\n${charParts.join('\n\n')}`);
+        }
     }
 
     // 2. User Persona (synced from ST + phone extras)
@@ -84,8 +114,9 @@ export function buildCharacterBasePrompt({
         const wiLines = worldInfoEntries.map(e => `- [${e.comment}] ${e.content}`).join('\n');
         sections.push(`## 世界书设定（同步自酒馆）\n${wiLines}`);
     }
-    if (charExtra?.onlineExtraLore?.trim()) {
-        sections.push(`## 线上小手机补充设定\n${charExtra.onlineExtraLore.trim()}`);
+    const extraLore = (isCustomContact ? activeContact.onlineExtraLore : '') || charExtra?.onlineExtraLore || '';
+    if (extraLore.trim()) {
+        sections.push(`## 线上小手机补充设定\n${extraLore.trim()}`);
     }
 
     // 4. Offline Plot Context (Strictly Read-Only from BaiBaiBook and/or ST Native Floors with Regex)
@@ -254,6 +285,27 @@ export function buildDiaryReplyMessages({ baseSystemPrompt, charName, userName, 
         {
             role: 'user',
             content: `「${userName}」在你们的交换日记本里写下了今天的一页：\n\n${userEntry}\n\n请以「${charName}」的身份，认真、温柔且符合人设地写一段交换日记回信（120~280字）。`,
+        },
+    ];
+}
+
+export function buildContactScanMessages({ charState, recentStFloors = [], existingNames = [] }) {
+    const desc = String(charState?.description || '').slice(0, 3500);
+    const scenario = String(charState?.scenario || '').slice(0, 1000);
+    const floors = (recentStFloors || [])
+        .slice(-10)
+        .map(f => `[第${f.floor}楼] ${f.name}: ${String(f.text || '').slice(0, 350)}`)
+        .join('\n');
+    const skip = existingNames.length ? existingNames.join('、') : '无';
+
+    return [
+        {
+            role: 'system',
+            content: '你负责从酒馆模拟器卡/多人卡的设定和近期剧情楼层中，提取可以加进手机通讯录的「具体出场角色/NPC」。不要提取「模拟器」「系统」「旁白」「玩家/User」或已有角色。严格返回 JSON：{"contacts":[{"name":"角色名","persona":"一句话身份/性格/与用户关系(40字内)"}]}，最多 8 位。',
+        },
+        {
+            role: 'user',
+            content: `酒馆卡片名：${charState?.name || ''}\n已有联系人（请跳过）：${skip}\n\n卡片设定：\n${desc || '（无）'}\n${scenario ? `\n背景：\n${scenario}` : ''}\n\n近期可见楼层：\n${floors || '（无）'}`,
         },
     ];
 }

@@ -177,7 +177,7 @@ export class PhoneUI {
             : (st.effectiveOfflineMode === 'st_native'
                 ? '📄 酒馆原生'
                 : (st.effectiveOfflineMode === 'st_native_fallback' ? '📄 原生楼层(自动)' : '⚪ 仅线上'));
-        pill.textContent = `${st.charState.name} · ${modeDot}`;
+        pill.textContent = `${st.displayName || st.charState.name} · ${modeDot}`;
 
         // Active dock highlight
         this.root.querySelectorAll('.csy-st-dock button').forEach(btn => {
@@ -196,6 +196,7 @@ export class PhoneUI {
             body.innerHTML = '<div class="csy-empty">请先在酒馆打开一个角色或群组的聊天。未打开聊天时不会记录或生成消息。</div>'; return;
         }
         switch (this.currentApp) {
+            case 'contacts': this.renderContacts(body, st); break;
             case 'chat': this.renderChat(body, st); break;
             case 'memory': this.renderMemory(body, st); break;
             case 'moments': this.renderMoments(body, st); break;
@@ -218,19 +219,24 @@ export class PhoneUI {
             <div class="csy-home">
                 <div class="csy-card csy-hero-card">
                     <div class="csy-hero-row">
-                        <div class="csy-avatar">${st.charState.avatarUrl ? `<img src="${esc(st.charState.avatarUrl)}" alt="">` : '🐱'}</div>
+                        <div class="csy-avatar">${(!st.activeContact && st.charState.avatarUrl) ? `<img src="${esc(st.charState.avatarUrl)}" alt="">` : (st.activeContact?.kind === 'group' ? '👥' : '🐱')}</div>
                         <div class="csy-hero-meta">
-                            <div class="csy-hero-name">${esc(st.charState.name)}</div>
+                            <div class="csy-hero-name">${esc(st.displayName || st.charState.name)}</div>
                             <div class="csy-hero-sub">
-                                ${st.scopeKey ? '已同步当前酒馆聊天' : '等待打开酒馆聊天'} · 线上消息 ${st.messages.length} 条
+                                ${st.activeContact ? `酒馆卡：${esc(st.charState.name)}` : (st.scopeKey ? '已同步当前酒馆聊天' : '等待打开酒馆聊天')} · 线上消息 ${st.messages.length} 条
                             </div>
                         </div>
+                        <button type="button" class="csy-mini-btn" data-open="contacts" title="切换或添加联系人">👥 通讯录</button>
                     </div>
                     ${!apiReady ? `<div class="csy-banner csy-banner-warn">尚未配置小手机独立主 API，请先前往「设置」填写 Base URL、Key 和模型。</div>` : ''}
                     ${coverageWarn ? `<div class="csy-banner csy-banner-info">柏宝书：${esc(coverageMessage(st.baibai))}。回复只参考可用摘要与已启用的近期原文。</div>` : ''}
                 </div>
 
                 <div class="csy-app-grid">
+                    <button type="button" class="csy-app-tile" data-open="contacts">
+                        <span class="csy-tile-ico" style="background:#dbeafe">👥</span>
+                        <span class="csy-tile-lbl">通讯录</span>
+                    </button>
                     <button type="button" class="csy-app-tile" data-open="chat">
                         <span class="csy-tile-ico" style="background:#dcfce7">💬</span>
                         <span class="csy-tile-lbl">Message</span>
@@ -283,31 +289,162 @@ export class PhoneUI {
         });
     }
 
+    renderContacts(container, st) {
+        const npcCount = Array.isArray(st.baibai?.snapshot?.npcs) ? st.baibai.snapshot.npcs.length : 0;
+        const privateContacts = st.contacts.filter(c => c.kind !== 'group');
+        const activeId = st.activeContact?.id || '__host__';
+
+        container.innerHTML = `
+            <div class="csy-page">
+                <div class="csy-app-header">
+                    <button type="button" class="csy-back-btn" data-back="home">‹</button>
+                    <div class="csy-header-title">通讯录 (${st.contacts.length + (st.hostContactHidden ? 0 : 1)})</div>
+                    <button type="button" class="csy-text-btn" id="csy-ct-toggle-host">${st.hostContactHidden ? '显示原卡' : '隐藏原卡'}</button>
+                </div>
+                <div class="csy-scroll">
+                    <div class="csy-card">
+                        <div class="csy-section-title">当前存档联系人（模拟器 / 多人卡适用）</div>
+                        <div class="csy-hint">在「${esc(st.charState.name)}」这个存档里，可以添加任意出场角色单独私聊或拉小群；大家共享线下世界，各自独立保存线上聊天与记忆。</div>
+                        ${!st.hostContactHidden ? `
+                            <div class="csy-contact-row ${activeId === '__host__' ? 'active' : ''}">
+                                <button type="button" class="csy-contact-pick" data-pick-contact="__host__">
+                                    <b>${esc(st.charState.name)}</b>
+                                    <span class="csy-chip">酒馆原卡</span>
+                                </button>
+                            </div>
+                        ` : `<div class="csy-hint">已隐藏酒馆原卡「${esc(st.charState.name)}」（点右上角可恢复）。</div>`}
+                        ${st.contacts.map(c => `
+                            <div class="csy-contact-row ${activeId === c.id ? 'active' : ''}">
+                                <button type="button" class="csy-contact-pick" data-pick-contact="${esc(c.id)}">
+                                    <b>${c.kind === 'group' ? '👥 ' : ''}${esc(c.alias || c.name)}</b>
+                                    <span class="csy-chip">${c.kind === 'group' ? `小群 ${c.members.length}人` : esc(c.persona ? c.persona.slice(0, 22) : (c.source === 'baibai' ? '柏宝书NPC' : (c.source === 'ai_scan' ? '剧情识别' : '自定义')))}</span>
+                                </button>
+                                <button type="button" class="csy-danger-link" data-del-contact="${esc(c.id)}">删除</button>
+                            </div>
+                        `).join('')}
+                    </div>
+
+                    <div class="csy-card">
+                        <div class="csy-section-title">➕ 快速添加角色</div>
+                        <div class="csy-form-row">
+                            <input id="csy-ct-name" placeholder="角色名字（例：陆沉 / 角色A）">
+                            <input id="csy-ct-persona" placeholder="可选：一句简介或与你的关系（例：同班同学，刚在一起）">
+                            <button type="button" class="csy-primary-btn" id="csy-ct-add">添加并开聊</button>
+                        </div>
+                        <div class="csy-btn-row" style="margin-top:8px">
+                            <button type="button" class="csy-mini-btn" id="csy-ct-import-bbs" ${npcCount === 0 || st.busy ? 'disabled' : ''}>📚 从柏宝书导入 NPC (${npcCount})</button>
+                            <button type="button" class="csy-mini-btn" id="csy-ct-scan" ${st.busy ? 'disabled' : ''}>✨ AI 识别剧情角色</button>
+                        </div>
+                    </div>
+
+                    ${privateContacts.length >= 2 ? `
+                        <div class="csy-card">
+                            <div class="csy-section-title">👥 拉个线上小群</div>
+                            <input id="csy-grp-name" placeholder="群聊名称（例：宿舍小群）">
+                            <div class="csy-grp-members">
+                                ${privateContacts.map(c => `<label class="csy-check"><input type="checkbox" class="csy-grp-member-chk" value="${esc(c.id)}" checked> ${esc(c.alias || c.name)}</label>`).join('')}
+                            </div>
+                            <button type="button" class="csy-mini-btn" id="csy-grp-add">创建小群并进入</button>
+                        </div>
+                    ` : ''}
+                </div>
+            </div>
+        `;
+
+        container.querySelector('[data-back]')?.addEventListener('click', () => { this.currentApp = 'home'; this.render(); });
+        container.querySelector('#csy-ct-toggle-host')?.addEventListener('click', async () => {
+            try {
+                await this.controller.setHostContactHidden(!st.hostContactHidden);
+                this.showToast(st.hostContactHidden ? '已恢复显示酒馆原卡' : '已隐藏酒馆原卡', 'success');
+            } catch (err) { this.showToast(err.message, 'error'); }
+        });
+        container.querySelectorAll('[data-pick-contact]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                try {
+                    await this.controller.selectContact(btn.dataset.pickContact);
+                    this.currentApp = 'chat';
+                    this.render();
+                } catch (err) { this.showToast(err.message, 'error'); }
+            });
+        });
+        container.querySelectorAll('[data-del-contact]').forEach(btn => {
+            btn.addEventListener('click', async () => {
+                if (!confirm('删除该联系人及其独立线上聊天与记忆？酒馆剧情不受影响。')) return;
+                try {
+                    await this.controller.deleteContact(btn.dataset.delContact);
+                    this.showToast('已删除联系人', 'info');
+                } catch (err) { this.showToast(err.message, 'error'); }
+            });
+        });
+        container.querySelector('#csy-ct-add')?.addEventListener('click', async () => {
+            const name = container.querySelector('#csy-ct-name').value.trim();
+            const persona = container.querySelector('#csy-ct-persona').value.trim();
+            if (!name) return this.showToast('请先输入角色名字', 'info');
+            try {
+                await this.controller.addContact({ name, persona, source: 'manual' });
+                this.currentApp = 'chat';
+                this.render();
+                this.showToast(`已添加「${name}」`, 'success');
+            } catch (err) { this.showToast(err.message, 'error'); }
+        });
+        container.querySelector('#csy-ct-import-bbs')?.addEventListener('click', async () => {
+            try {
+                const added = await this.controller.importContactsFromBaiBai();
+                this.showToast(added.length ? `已从柏宝书导入 ${added.length} 位角色` : '柏宝书中的 NPC 已全部在通讯录里', 'success');
+            } catch (err) { this.showToast(err.message, 'error'); }
+        });
+        container.querySelector('#csy-ct-scan')?.addEventListener('click', async () => {
+            try {
+                const added = await this.controller.scanContactsFromHost();
+                this.showToast(added.length ? `识别并添加了 ${added.length} 位角色` : '未识别到新的角色，可手动添加', 'info');
+            } catch (err) { this.showToast(err.message, 'error'); }
+        });
+        container.querySelector('#csy-grp-add')?.addEventListener('click', async () => {
+            const name = container.querySelector('#csy-grp-name').value.trim() || '手机小群';
+            const members = Array.from(container.querySelectorAll('.csy-grp-member-chk:checked')).map(el => el.value);
+            if (members.length < 2) return this.showToast('至少勾选 2 位联系人建群', 'info');
+            try {
+                await this.controller.addContact({ name, kind: 'group', members, source: 'manual' });
+                this.currentApp = 'chat';
+                this.render();
+                this.showToast(`已创建小群「${name}」`, 'success');
+            } catch (err) { this.showToast(err.message, 'error'); }
+        });
+    }
+
     renderChat(container, st) {
         const bubbleColor = /^#[0-9a-f]{6}$/i.test(st.charExtra.bubbleColor) ? st.charExtra.bubbleColor : '#6366f1';
         const coverageWarn = st.settings.behavior?.showOfflineCoverageWarning
             && st.baibai?.available && st.baibai?.chatMatched && !st.baibai.coverage.complete;
+        const isPhoneGroup = st.activeContact?.kind === 'group';
+        const phoneGroupMembers = isPhoneGroup
+            ? st.activeContact.members.map(mid => st.contacts.find(c => c.id === mid && c.kind === 'contact')).filter(Boolean)
+            : [];
+        const isNativeGroup = !st.activeContact && st.charState.isGroup;
+        const showGroupSpeaker = isPhoneGroup || isNativeGroup;
 
         container.innerHTML = `
             <div class="csy-chat-wrap">
                 <div class="csy-app-header">
                     <button type="button" class="csy-back-btn" data-back="home">‹</button>
-                    <div class="csy-header-title">${esc(st.charState.name)}</div>
+                    <div class="csy-header-title">${esc(st.displayName || st.charState.name)}</div>
                     <div class="csy-header-actions">
+                        <button type="button" class="csy-icon-btn" id="csy-btn-contacts" title="切换/添加联系人">👥</button>
                         <button type="button" class="csy-icon-btn" id="csy-btn-archive" title="归档近期线上聊天到线上记忆">🗂️</button>
                         <button type="button" class="csy-icon-btn csy-bolt-btn" id="csy-btn-reply" title="触发角色回复（闪电按钮）" ${st.busy ? 'disabled' : ''}>⚡</button>
                     </div>
                 </div>
                 ${coverageWarn ? `<div class="csy-banner csy-banner-info csy-compact-banner">柏宝书：${esc(coverageMessage(st.baibai))}</div>` : ''}
-                ${st.charState.isGroup ? `<label class="csy-speaker">下一位发言 <select id="csy-speaker">${st.charState.groupMembers.filter(m => !m.disabled).map(m => `<option value="${esc(m.avatar)}" ${this.speaker === m.avatar ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>` : ''}
+                ${isPhoneGroup ? `<label class="csy-speaker">下一位发言 <select id="csy-speaker">${phoneGroupMembers.map(m => `<option value="${esc(m.id)}" ${this.speaker === m.id ? 'selected' : ''}>${esc(m.alias || m.name)}</option>`).join('')}</select></label>` : ''}
+                ${isNativeGroup ? `<label class="csy-speaker">下一位发言 <select id="csy-speaker">${st.charState.groupMembers.filter(m => !m.disabled).map(m => `<option value="${esc(m.avatar)}" ${this.speaker === m.avatar ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>` : ''}
                 <div class="csy-chat-list" id="csy-chat-list">
-                    ${st.messages.length === 0 ? `<div class="csy-empty">这里只记录你和 ${esc(st.charState.name)} 在手机上的线上消息。<br>发一句话，然后点右上角 ⚡ 让 TA 回复（TA 会只读记得你们刚才在酒馆线下的经历）喵~</div>` : ''}
+                    ${st.messages.length === 0 ? `<div class="csy-empty">这里只记录你和 ${esc(st.displayName || st.charState.name)} 在手机上的线上消息。<br>发一句话，然后点右上角 ⚡ 让 TA 回复（TA 会只读记得你们刚才在酒馆线下的经历）喵~</div>` : ''}
                     ${st.messages.map(m => `
                         <div class="csy-msg-row ${m.role === 'user' ? 'is-user' : 'is-char'}" data-msgid="${esc(m.id)}">
                             <div class="csy-bubble" ${m.role === 'user' ? `style="background:${esc(bubbleColor)};color:#fff"` : ''}>
                                 ${m.type === 'transfer' ? `<div class="csy-tag-badge">💸 转账</div>` : ''}
                                 ${m.type === 'poke' ? `<div class="csy-tag-badge">👋 拍了拍</div>` : ''}
-                                ${st.charState.isGroup && m.role === 'assistant' ? `<b>${esc(m.meta?.speakerName || st.charState.name)}</b>` : ''}
+                                ${showGroupSpeaker && m.role === 'assistant' ? `<b>${esc(m.meta?.speakerName || st.displayName || st.charState.name)}</b>` : ''}
                                 <div class="csy-bubble-text">${esc(m.content).replace(/\n/g, '<br>')}</div>
                                 <div class="csy-bubble-foot">
                                     <span>${fmtTime(m.createdAt)}</span>
@@ -334,6 +471,10 @@ export class PhoneUI {
 
         container.querySelector('[data-back]')?.addEventListener('click', () => {
             this.currentApp = 'home';
+            this.render();
+        });
+        container.querySelector('#csy-btn-contacts')?.addEventListener('click', () => {
+            this.currentApp = 'contacts';
             this.render();
         });
 
@@ -724,12 +865,14 @@ export class PhoneUI {
         container.querySelector('[data-back]')?.addEventListener('click', () => { this.currentApp = 'home'; this.render(); });
         container.querySelector('#csy-sync-save')?.addEventListener('click', async () => {
             this.controller.assertScope(st.scopeKey); this.dirty = false;
-            await db.saveCharExtra(st.charState.charKey, {
+            const patch = {
                 voiceId: container.querySelector('#csy-extra-voice').value.trim(),
                 lifeProfile: container.querySelector('#csy-extra-life').value,
                 onlineExtraLore: container.querySelector('#csy-extra-lore').value,
                 bubbleColor: container.querySelector('#csy-extra-color').value,
-            });
+            };
+            if (st.activeContact) await this.controller.updateContact(st.activeContact.id, patch);
+            else await db.saveCharExtra(st.charState.charKey, patch);
             await this.controller.refreshAll();
             this.showToast('角色小手机扩展已保存', 'success');
         });
@@ -951,10 +1094,10 @@ export class PhoneUI {
         });
 
         container.querySelector('#btn-clear-char')?.addEventListener('click', async () => {
-            if (!st.scopeKey || !confirm(`清空「${st.charState.name} / ${st.charState.chatId} / ${st.userPersona.name}」的全部手机互动（含朋友圈、日记、梦等）？其他会话、酒馆和柏宝书不受影响。`)) return;
-            try { await db.clearCharData(this.controller.assertScope(st.scopeKey)); } catch(e) { return this.showToast(e.message, 'error'); }
+            if (!st.scopeKey || !confirm(`清空「${st.displayName || st.charState.name} / ${st.charState.chatId} / ${st.userPersona.name}」的当前对话线上记录？其他联系人、会话、酒馆和柏宝书不受影响。`)) return;
+            try { this.controller.assertScope(st.scopeKey); await db.clearCharData(st.threadKey || st.scopeKey); } catch(e) { return this.showToast(e.message, 'error'); }
             await this.controller.refreshAll();
-            this.showToast('已清空当前会话线上数据', 'success');
+            this.showToast('已清空当前对话线上数据', 'success');
         });
     }
 }

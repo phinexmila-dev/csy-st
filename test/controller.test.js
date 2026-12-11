@@ -131,3 +131,60 @@ test('selecting st_native offlineSource skips BaiBaiBook and sends Regex-filtere
     assert.ok(!sys.includes('CUT-BY-REGEX'));
     assert.ok(!sys.includes('OFFLINE-book-shop'));
 });
+
+test('simulator / multi-character card: custom contacts isolate chats & lock roleplay identity away from card name',async()=>{
+    ctx.characters[0].name = '校园恋爱模拟器';
+    ctx.name2 = '校园恋爱模拟器';
+    await c.refreshAll();
+    assert.equal(c.state.displayName, '校园恋爱模拟器');
+
+    const a = await c.addContact({ name: '角色A', persona: '青梅竹马，刚在一起' });
+    assert.equal(c.state.displayName, '角色A');
+    await c.sendUserMessage('今晚一起吃饭吗？');
+    await c.triggerCharReply();
+    const sysA = calls.at(-1).body.messages[0].content;
+    assert.ok(sysA.includes('当前扮演的唯一身份：角色A'));
+    assert.ok(sysA.includes('不是酒馆卡片名「校园恋爱模拟器」'));
+    assert.ok(sysA.includes('青梅竹马'));
+    assert.equal(c.state.messages.length, 2);
+
+    const b = await c.addContact({ name: '角色B', persona: '高冷学长' });
+    assert.equal(c.state.displayName, '角色B');
+    assert.equal(c.state.messages.length, 0);
+    await c.sendUserMessage('学长早安');
+    await c.selectContact(a.id);
+    assert.equal(c.state.messages.length, 2);
+    assert.equal(c.state.messages[0].content, '今晚一起吃饭吗？');
+
+    await c.setHostContactHidden(true);
+    assert.equal(c.state.hostContactHidden, true);
+
+    // Phone-local group chat inside a single simulator card
+    const grp = await c.addContact({ name: '社团小群', kind: 'group', members: [a.id, b.id] });
+    assert.equal(c.state.displayName, '社团小群');
+    await c.sendUserMessage('周末去哪玩？');
+    await c.triggerCharReply(b.id);
+    const sysGrp = calls.at(-1).body.messages[0].content;
+    assert.ok(sysGrp.includes('社团小群'));
+    assert.ok(sysGrp.includes('只代表「角色B」发言'));
+    assert.equal(c.state.messages.at(-1).meta.speakerName, '角色B');
+});
+
+test('simulator card: import NPCs from BaiBaiBook and scan characters from card/floors via sub API',async()=>{
+    globalThis.STBaiBaiBook.getSnapshot = () => ({
+        chat: { id: ctx.chatId, groupId: ctx.groupId, characterName: ctx.name2, length: ctx.chat.length },
+        revision: 2,
+        state: { location: '教室' },
+        coverage: { complete: true, missingAiFloors: [] },
+        npcs: [{ id: 'npc:1', name: '沈清', relation: '同桌', affinityNote: '好感很高' }],
+    });
+    const imported = await c.importContactsFromBaiBai();
+    assert.equal(imported.length, 1);
+    assert.equal(imported[0].name, '沈清');
+    assert.match(imported[0].persona, /同桌/);
+
+    const scanned = await c.scanContactsFromHost();
+    assert.equal(scanned.length, 1);
+    assert.equal(scanned[0].name, '林川');
+    assert.match(calls.at(-1).url, /sub\.invalid/);
+});
