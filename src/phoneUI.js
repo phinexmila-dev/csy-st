@@ -47,6 +47,42 @@ function coverageMessage(book) {
     return floors.length ? `第 ${floors.join('、')} 楼尚未完成摘要` : '摘要暂不完整，或尚未跟上当前聊天';
 }
 
+function buildClockSvg(now = new Date()) {
+    const romans = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+    const pt = (deg, r) => {
+        const rad = (deg - 90) * Math.PI / 180;
+        return { x: (50 + Math.cos(rad) * r).toFixed(2), y: (50 + Math.sin(rad) * r).toFixed(2) };
+    };
+    const sec = now.getSeconds();
+    const min = now.getMinutes() + sec / 60;
+    const hr = (now.getHours() % 12) + min / 60;
+    const hPt = pt(hr * 30, 24);
+    const mPt = pt(min * 6, 33);
+    const sPt = pt(sec * 6, 39);
+    const dots = Array.from({ length: 12 }, (_, i) => {
+        const p = pt(i * 30, 42.8);
+        return `<circle cx="${p.x}" cy="${p.y}" r="${i % 3 === 0 ? 0.9 : 0.58}" fill="currentColor" opacity="${i % 3 === 0 ? 0.62 : 0.44}"/>`;
+    }).join('');
+    const labels = romans.map((txt, i) => {
+        const p = pt(i * 30, 36.2);
+        return `<text x="${p.x}" y="${(Number(p.y) + 2.2).toFixed(2)}" text-anchor="middle" fill="currentColor" font-family="Georgia, serif" font-size="5.8" font-weight="700" opacity="0.9">${txt}</text>`;
+    }).join('');
+    return `<svg viewBox="0 0 100 100" class="csyos-clock-svg" aria-hidden="true">
+        <defs><filter id="csyClockGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="0.55" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>
+        ${dots}${labels}
+        <text x="50" y="46.5" text-anchor="middle" fill="currentColor" font-family="Georgia, serif" font-size="6.8" font-weight="700" letter-spacing="0.08em" opacity="0.95">time</text>
+        <text x="50" y="55.5" text-anchor="middle" fill="currentColor" font-family="Georgia, serif" font-size="5.8" font-weight="700" letter-spacing="0.06em" opacity="0.9">machine</text>
+        <line x1="50" y1="50" x2="${hPt.x}" y2="${hPt.y}" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" opacity="0.25" filter="url(#csyClockGlow)"/>
+        <line x1="50" y1="50" x2="${hPt.x}" y2="${hPt.y}" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" opacity="0.88"/>
+        <line x1="50" y1="50" x2="${mPt.x}" y2="${mPt.y}" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" opacity="0.22" filter="url(#csyClockGlow)"/>
+        <line x1="50" y1="50" x2="${mPt.x}" y2="${mPt.y}" stroke="currentColor" stroke-width="1.05" stroke-linecap="round" opacity="0.85"/>
+        <line x1="50" y1="50" x2="${sPt.x}" y2="${sPt.y}" stroke="currentColor" stroke-width="0.72" stroke-linecap="round" opacity="0.78"/>
+        <circle cx="50" cy="50" r="3.8" fill="rgba(255,255,255,0.42)"/>
+        <circle cx="50" cy="50" r="2" fill="currentColor" opacity="0.82"/>
+        <circle cx="50" cy="50" r="0.85" fill="rgba(255,255,255,0.9)"/>
+    </svg>`;
+}
+
 function fmtTime(ts) {
     if (!ts) return '';
     const d = new Date(ts);
@@ -101,53 +137,45 @@ export class PhoneUI {
         root.innerHTML = `
             <div class="csy-st-backdrop"></div>
             <div class="csy-phone-bezel" role="dialog" aria-modal="true" aria-label="CSY 小手机">
-                <div class="csy-phone-screen">
-                    <!-- iOS Dynamic Island / Notch -->
+                <div class="csy-phone-screen is-home">
+                    <!-- Minimal Transparent Status Bar -->
                     <div class="csy-dynamic-island-row">
                         <div class="csy-status-time"><span class="csy-st-clock"></span></div>
-                        <div class="csy-dynamic-island">
+                        <div class="csy-dynamic-island" aria-hidden="true">
                             <span class="csy-island-camera"></span>
-                            <span class="csy-island-sensor"></span>
                             <span class="csy-island-content"><span class="csy-island-dot"></span><span class="csy-island-text">CSY-OS</span></span>
                         </div>
-                        <div class="csy-status-icons">
-                            <span class="csy-icon-signal">●●●</span>
-                            <span class="csy-icon-wifi">5G</span>
-                            <span class="csy-icon-battery"><i class="csy-battery-level"></i></span>
+                        <div class="csy-status-right">
+                            <span class="csy-st-char-pill" style="display:none"></span>
+                            <button type="button" class="csy-st-close-btn" title="收起小手机" aria-label="收起小手机">✕</button>
                         </div>
-                    </div>
-
-                    <div class="csy-screen-header">
-                        <span class="csy-st-char-pill"></span>
-                        <button type="button" class="csy-st-close-btn" title="收起小手机">✕</button>
                     </div>
 
                     <div class="csy-st-body"></div>
                     <div class="csy-st-toast csy-st-hidden" role="status" aria-live="polite"></div>
 
-                    <!-- CSY-OS Original Bottom Dock (Floating Translucent Glass Capsule) -->
+                    <!-- CSY-OS Original Floating Translucent Glass Dock (shown on Home) -->
                     <div class="csyos-bottom-dock">
                         <div class="csyos-dock-glass">
-                            <button type="button" data-nav="home" class="csyos-dock-item" title="桌面">
-                                <span class="csyos-dock-app-icon">${ICONS.home}</span>
-                                <span class="csyos-dock-name">桌面</span>
-                            </button>
                             <button type="button" data-nav="chat" class="csyos-dock-item" title="Message">
                                 <span class="csyos-dock-app-icon">${ICONS.chat}</span>
-                                <span class="csyos-dock-name">Message</span>
                             </button>
                             <button type="button" data-nav="contacts" class="csyos-dock-item" title="通讯录">
                                 <span class="csyos-dock-app-icon">${ICONS.contacts}</span>
-                                <span class="csyos-dock-name">通讯录</span>
+                            </button>
+                            <button type="button" data-nav="memory" class="csyos-dock-item" title="记忆">
+                                <span class="csyos-dock-app-icon">${ICONS.memory}</span>
                             </button>
                             <button type="button" data-nav="settings" class="csyos-dock-item" title="设置">
                                 <span class="csyos-dock-app-icon">${ICONS.settings}</span>
-                                <span class="csyos-dock-name">设置</span>
+                            </button>
+                            <button type="button" data-nav="home" class="csyos-dock-item csy-st-hidden" title="桌面">
+                                <span class="csyos-dock-app-icon">${ICONS.home}</span>
                             </button>
                         </div>
                     </div>
 
-                    <!-- iOS Bottom Home Indicator Bar -->
+                    <!-- iOS Home Indicator Bar -->
                     <div class="csy-home-indicator"></div>
                 </div>
             </div>
@@ -177,7 +205,7 @@ export class PhoneUI {
         });
 
         this.updateClock();
-        this.clock = setInterval(() => this.updateClock(), 30000);
+        this.clock = setInterval(() => this.updateClock(), 1000);
     }
 
     destroy() {
@@ -193,8 +221,11 @@ export class PhoneUI {
 
     updateClock() {
         if (!this.root) return;
+        const now = new Date();
         const el = this.root.querySelector('.csy-st-clock');
-        if (el) el.textContent = fmtTime(Date.now());
+        if (el) el.textContent = fmtTime(now.getTime());
+        const dial = this.root.querySelector('.csyos-clock-face');
+        if (dial) dial.innerHTML = buildClockSvg(now);
     }
 
     showToast(msg, kind = 'info') {
@@ -242,6 +273,13 @@ export class PhoneUI {
                 : (st.effectiveOfflineMode === 'st_native_fallback' ? '原生楼层' : '仅线上'));
         pill.textContent = `${st.displayName || st.charState.name} · ${modeDot}`;
 
+        // Toggle home wallpaper mode vs inner app mode
+        const screen = this.root.querySelector('.csy-phone-screen');
+        const isHome = this.currentApp === 'home';
+        screen?.classList.toggle('is-home', isHome);
+        const dock = this.root.querySelector('.csyos-bottom-dock');
+        dock?.classList.toggle('csy-st-hidden', !isHome);
+
         // Active dock highlight
         this.root.querySelectorAll('.csyos-dock-item').forEach(btn => {
             btn.classList.toggle('active', btn.dataset.nav === this.currentApp);
@@ -279,135 +317,109 @@ export class PhoneUI {
         const charName = esc(st.displayName || st.charState.name);
         const charAvatar = st.activeContact?.avatarUrl || st.charState.avatarUrl || '';
         const signature = '明明明月是前身';
-        const coverMoment = st.moments[0]?.content || '记忆在云端悄悄沉淀…';
 
         container.innerHTML = `
             <div class="csy-csyos-home">
-                <!-- CSY-OS Top Status Header -->
                 <div class="csyos-top-header">
                     <div class="csyos-sys-tag">CSY-OS</div>
-                    <div class="csyos-page-title">Our Story</div>
                 </div>
 
-                <!-- 1. Top Section: Time Machine Clock + Connection Widget -->
+                <!-- 1. Top Section: Time Machine SVG Clock + Signal Link Card + Hanging Butterflies -->
                 <div class="csyos-top-section">
-                    <!-- Left: Time Machine Roman Clock Widget -->
-                    <div class="csyos-clock-widget" title="时光机">
-                        <div class="csyos-clock-face">
-                            <div class="csyos-clock-center"></div>
-                            <div class="csyos-clock-roman r-12">XII</div>
-                            <div class="csyos-clock-roman r-3">III</div>
-                            <div class="csyos-clock-roman r-6">VI</div>
-                            <div class="csyos-clock-roman r-9">IX</div>
-                            <div class="csyos-clock-hand hand-hour"></div>
-                            <div class="csyos-clock-hand hand-min"></div>
-                            <div class="csyos-clock-hand hand-sec"></div>
-                            <div class="csyos-clock-label">
-                                <span class="csyos-clock-t1">time</span>
-                                <span class="csyos-clock-t2">machine</span>
-                            </div>
-                        </div>
-                    </div>
+                    <button type="button" class="csyos-clock-widget" data-open="memory" aria-label="Time Machine clock">
+                        <div class="csyos-clock-dome"></div>
+                        <div class="csyos-clock-ring-outer"></div>
+                        <div class="csyos-clock-ring-inner"></div>
+                        <div class="csyos-clock-face">${buildClockSvg(new Date())}</div>
+                    </button>
 
-                    <!-- Right: Signal Link Connection Card -->
-                    <div class="csyos-connection-widget" data-open="chat" role="button" title="点击进入对话">
-                        <span class="csyos-live-pill">LIVE</span>
-                        <div class="csyos-conn-avatars">
-                            <div class="csyos-conn-avatar-box">
-                                ${userAvatar ? `<img src="${esc(userAvatar)}" alt="">` : `<span>${userName.slice(0, 1)}</span>`}
-                            </div>
-                            <div class="csyos-conn-link-beam">
-                                <span class="csyos-beam-line"></span>
-                                <span class="csyos-beam-core"></span>
-                            </div>
-                            <div class="csyos-conn-avatar-box">
-                                ${charAvatar ? `<img src="${esc(charAvatar)}" alt="">` : `<span>${charName.slice(0, 1)}</span>`}
+                    <div class="csyos-connection-wrap">
+                        <div class="csyos-connection-widget" data-open="chat" role="button" tabindex="0" aria-label="打开聊天">
+                            <span class="csyos-live-pill">live</span>
+                            <div class="csyos-conn-avatars">
+                                <div class="csyos-conn-avatar-box">
+                                    ${userAvatar ? `<img src="${esc(userAvatar)}" alt="">` : `<span>${userName.slice(0, 1)}</span>`}
+                                </div>
+                                <div class="csyos-conn-link-beam">
+                                    <span class="csyos-beam-line"></span>
+                                    <span class="csyos-beam-core"></span>
+                                </div>
+                                <div class="csyos-conn-avatar-box">
+                                    ${charAvatar ? `<img src="${esc(charAvatar)}" alt="">` : `<span>${charName.slice(0, 1)}</span>`}
+                                </div>
                             </div>
                         </div>
-
-                        <!-- Hanging Butterfly Charms for Exchange Diary -->
-                        <div class="csyos-butterfly-pair" data-open="diary" title="进入交换日记">
-                            <img src="${esc(ASSET_URLS.butterflySoft)}" class="csyos-charm-bf bf-left" alt="">
-                            <img src="${esc(ASSET_URLS.butterflyLine)}" class="csyos-charm-bf bf-right" alt="">
-                        </div>
+                        <div class="csyos-charm-string str-left" aria-hidden="true"></div>
+                        <div class="csyos-charm-string str-right" aria-hidden="true"></div>
+                        <button type="button" class="csyos-charm-btn bf-left" data-open="diary" aria-label="交换日记">
+                            <img src="${esc(ASSET_URLS.butterflySoft)}" alt="">
+                        </button>
+                        <button type="button" class="csyos-charm-btn bf-right" data-open="diary" aria-label="交换日记">
+                            <img src="${esc(ASSET_URLS.butterflyLine)}" alt="">
+                        </button>
                     </div>
                 </div>
 
-                <!-- 2. Mid Section: Signature Pill Bar -->
+                <!-- 2. Signature Glass Pill -->
                 <div class="csyos-signature-bar">
                     <span class="csyos-sig-text">${signature}</span>
                 </div>
 
-                <!-- 3. Center Section: 3 Cascading Polaroids + Chuanjian Floating Butterfly -->
+                <!-- 3. 3 Vintage Paper Polaroids + Chuanjian Floating Butterfly -->
                 <div class="csyos-polaroids-stage">
-                    <div class="csyos-polaroid p-left" data-open="moments" title="朋友圈">
+                    <button type="button" class="home-polaroid-paper home-polaroid-paper--paper csyos-polaroid p-left" data-open="moments" aria-label="朋友圈">
                         <div class="csyos-polaroid-photo">
                             ${charAvatar ? `<img src="${esc(charAvatar)}" alt="">` : `<div class="csyos-polaroid-ph">${ICONS.moments}</div>`}
                         </div>
-                    </div>
-                    <div class="csyos-polaroid p-mid" data-open="chat" title="Message">
+                    </button>
+                    <button type="button" class="home-polaroid-paper home-polaroid-paper--paper csyos-polaroid p-mid" data-open="chat" aria-label="Message">
                         <div class="csyos-polaroid-photo">
                             ${userAvatar ? `<img src="${esc(userAvatar)}" alt="">` : `<div class="csyos-polaroid-ph">${ICONS.chat}</div>`}
                         </div>
-                    </div>
-                    <div class="csyos-polaroid p-right" data-open="newspaper" title="小报 / 梦境">
+                    </button>
+                    <button type="button" class="home-polaroid-paper home-polaroid-paper--paper csyos-polaroid p-right" data-open="newspaper" aria-label="昨日小报">
                         <div class="csyos-polaroid-photo">
                             <div class="csyos-polaroid-ph">${ICONS.newspaper}</div>
                         </div>
-                    </div>
+                    </button>
 
-                    <!-- CSY-OS Original Chuanjian Butterfly Center Entrance -->
-                    <button type="button" class="csyos-chuanjian-entry" data-open="chat" title="打开 Message">
+                    <button type="button" class="csyos-chuanjian-entry" data-open="chat" aria-label="打开传笺">
                         <img src="${esc(ASSET_URLS.butterflyEntry)}" alt="传笺">
-                        <span class="csyos-chuanjian-lbl">传 笺</span>
+                        <span class="csyos-chuanjian-lbl">传笺</span>
                     </button>
                 </div>
 
-                <!-- 4. Lower Apps Grid (2x2 Quick Apps + Right Music/Emo Cloud Card) -->
+                <!-- 4. Bottom Grid: 2x2 Translucent App Icons + Emo Cloud Vinyl Card -->
                 <div class="csyos-lower-grid">
-                    <!-- Left 2x2 App Tiles -->
                     <div class="csyos-app-quad">
-                        <button type="button" class="csyos-app-chip" data-open="moments">
-                            <span class="csyos-chip-ico">${ICONS.moments}</span>
-                            <span class="csyos-chip-label">朋友圈</span>
+                        <button type="button" class="csyos-app-tile" data-open="moments">
+                            <span class="csyos-tile-glass">${ICONS.moments}</span>
+                            <span class="csyos-tile-name">朋友圈</span>
                         </button>
-                        <button type="button" class="csyos-app-chip" data-open="contacts">
-                            <span class="csyos-chip-ico">${ICONS.contacts}</span>
-                            <span class="csyos-chip-label">通讯录</span>
+                        <button type="button" class="csyos-app-tile" data-open="checkphone">
+                            <span class="csyos-tile-glass">${ICONS.checkphone}</span>
+                            <span class="csyos-tile-name">查手机</span>
                         </button>
-                        <button type="button" class="csyos-app-chip" data-open="checkphone">
-                            <span class="csyos-chip-ico">${ICONS.checkphone}</span>
-                            <span class="csyos-chip-label">查手机</span>
+                        <button type="button" class="csyos-app-tile" data-open="sync">
+                            <span class="csyos-tile-glass">${ICONS.sync}</span>
+                            <span class="csyos-tile-name">神经链接</span>
                         </button>
-                        <button type="button" class="csyos-app-chip" data-open="memory">
-                            <span class="csyos-chip-ico">${ICONS.memory}</span>
-                            <span class="csyos-chip-label">记忆星图</span>
-                        </button>
-                        <button type="button" class="csyos-app-chip" data-open="newspaper" style="grid-column: span 2">
-                            <span class="csyos-chip-ico">${ICONS.newspaper}</span>
-                            <span class="csyos-chip-label">小报 / 清醒梦</span>
+                        <button type="button" class="csyos-app-tile" data-open="memory">
+                            <span class="csyos-tile-glass">${ICONS.memory}</span>
+                            <span class="csyos-tile-name">记忆</span>
                         </button>
                     </div>
 
-                    <!-- Right Column: Emo Cloud Music Disk + Neural Link -->
-                    <div style="display:flex;flex-direction:column;gap:8px">
-                        <button type="button" class="csyos-music-card" data-open="newspaper" title="小报与回声">
-                            <div class="csyos-vinyl-disk">
-                                <div class="csyos-vinyl-ring"></div>
-                                <div class="csyos-vinyl-core">
-                                    ${ICONS.music}
-                                </div>
+                    <button type="button" class="csyos-music-card" data-open="newspaper" aria-label="Emo Cloud">
+                        <div class="csyos-vinyl-protrude">
+                            <div class="csyos-vinyl-outer"></div>
+                            <div class="csyos-vinyl-inner">
+                                ${charAvatar ? `<img src="${esc(charAvatar)}" alt="">` : ICONS.music}
                             </div>
-                            <div class="csyos-music-meta">
-                                <div class="csyos-music-title">Emo Cloud</div>
-                                <div class="csyos-music-sub truncate">${esc(coverMoment.slice(0, 16))}</div>
-                            </div>
-                        </button>
-                        <button type="button" class="csyos-app-chip" data-open="sync" style="padding:6px 8px">
-                            <span class="csyos-chip-ico" style="width:22px;height:22px">${ICONS.sync}</span>
-                            <span class="csyos-chip-label" style="font-size:11px">神经链接</span>
-                        </button>
-                    </div>
+                        </div>
+                        <div class="csyos-music-progress"><span></span></div>
+                        <div class="csyos-music-title">Emo Cloud</div>
+                    </button>
                 </div>
             </div>
         `;
