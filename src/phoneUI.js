@@ -6,6 +6,33 @@
 import * as db from './db.js';
 import { fetchModels, testApiConnection, resolveApiConfig } from './apiClient.js';
 
+const ASSET_URLS = {
+    butterflySoft: new URL('../assets/images/home-butterfly-soft.png', import.meta.url).href,
+    butterflyLine: new URL('../assets/images/home-butterfly-line.png', import.meta.url).href,
+    butterflyEntry: new URL('../assets/images/home-entry-butterfly.png', import.meta.url).href,
+};
+
+const svgIcon = (path, size = 18) => `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${path}</svg>`;
+
+const ICONS = {
+    home: svgIcon('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20h14V9.5"/>'),
+    chat: svgIcon('<path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/>'),
+    contacts: svgIcon('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'),
+    settings: svgIcon('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>'),
+    moments: svgIcon('<circle cx="12" cy="12" r="9"/><path d="M12 3v9l6.5 3.8"/><path d="M12 12 5.5 15.8"/>'),
+    checkphone: svgIcon('<rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/>'),
+    memory: svgIcon('<path d="M12 3l1.9 4.6L19 9.5l-5.1 1.9L12 16l-1.9-4.6L5 9.5l5.1-1.9L12 3z"/>'),
+    newspaper: svgIcon('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h10M7 12h6M7 16h8"/>'),
+    sync: svgIcon('<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>'),
+    archive: svgIcon('<rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/>', 16),
+    reply: svgIcon('<polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/>', 16),
+    poke: svgIcon('<path d="M18 11V6a2 2 0 0 0-4 0v4"/><path d="M14 10V4a2 2 0 0 0-4 0v6"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2a8 8 0 0 1-6-3l-2.5-3.5a2 2 0 0 1 3-2.5L6 14"/>', 15),
+    transfer: svgIcon('<rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20"/>', 15),
+    camera: svgIcon('<path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/>', 16),
+    music: svgIcon('<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>', 14),
+    speaker: svgIcon('<polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>', 13),
+};
+
 function esc(str) {
     return String(str ?? '')
         .replace(/&/g, '&amp;')
@@ -43,12 +70,12 @@ export class PhoneUI {
     mount() {
         if (document.getElementById('csy-st-root')) return;
 
-        // Floating Orb
+        // Floating Butterfly Orb
         const orb = document.createElement('button');
         orb.id = 'csy-st-orb';
         orb.type = 'button';
         orb.title = '打开 CSY 小手机';
-        orb.innerHTML = `<span class="csy-orb-icon">📱</span>`;
+        orb.innerHTML = `<img src="${esc(ASSET_URLS.butterflyEntry)}" class="csy-orb-butterfly" alt="CSY 小手机" draggable="false">`;
         let drag = null, suppressClick = false;
         orb.addEventListener('pointerdown', e => {
             const r = orb.getBoundingClientRect();
@@ -101,20 +128,20 @@ export class PhoneUI {
                     <!-- CSY-OS Original Bottom Dock (Floating Translucent Glass Capsule) -->
                     <div class="csyos-bottom-dock">
                         <div class="csyos-dock-glass">
-                            <button type="button" data-nav="home" class="csyos-dock-item" title="桌面主页">
-                                <span class="csyos-dock-app-icon" style="background:linear-gradient(135deg, #a78bfa, #8b5cf6)">🏠</span>
+                            <button type="button" data-nav="home" class="csyos-dock-item" title="桌面">
+                                <span class="csyos-dock-app-icon">${ICONS.home}</span>
                                 <span class="csyos-dock-name">桌面</span>
                             </button>
-                            <button type="button" data-nav="chat" class="csyos-dock-item" title="Message 对话">
-                                <span class="csyos-dock-app-icon" style="background:linear-gradient(135deg, #34d399, #059669)">💬</span>
+                            <button type="button" data-nav="chat" class="csyos-dock-item" title="Message">
+                                <span class="csyos-dock-app-icon">${ICONS.chat}</span>
                                 <span class="csyos-dock-name">Message</span>
                             </button>
                             <button type="button" data-nav="contacts" class="csyos-dock-item" title="通讯录">
-                                <span class="csyos-dock-app-icon" style="background:linear-gradient(135deg, #60a5fa, #2563eb)">👥</span>
+                                <span class="csyos-dock-app-icon">${ICONS.contacts}</span>
                                 <span class="csyos-dock-name">通讯录</span>
                             </button>
-                            <button type="button" data-nav="settings" class="csyos-dock-item" title="系统设置">
-                                <span class="csyos-dock-app-icon" style="background:linear-gradient(135deg, #94a3b8, #475569)">⚙️</span>
+                            <button type="button" data-nav="settings" class="csyos-dock-item" title="设置">
+                                <span class="csyos-dock-app-icon">${ICONS.settings}</span>
                                 <span class="csyos-dock-name">设置</span>
                             </button>
                         </div>
@@ -209,10 +236,10 @@ export class PhoneUI {
         // Status bar pill
         const pill = this.root.querySelector('.csy-st-char-pill');
         const modeDot = st.effectiveOfflineMode === 'baibai'
-            ? '🟢 柏宝书'
+            ? '柏宝书'
             : (st.effectiveOfflineMode === 'st_native'
-                ? '📄 酒馆原生'
-                : (st.effectiveOfflineMode === 'st_native_fallback' ? '📄 原生楼层(自动)' : '⚪ 仅线上'));
+                ? '原生楼层'
+                : (st.effectiveOfflineMode === 'st_native_fallback' ? '原生楼层' : '仅线上'));
         pill.textContent = `${st.displayName || st.charState.name} · ${modeDot}`;
 
         // Active dock highlight
@@ -300,8 +327,8 @@ export class PhoneUI {
 
                         <!-- Hanging Butterfly Charms for Exchange Diary -->
                         <div class="csyos-butterfly-pair" data-open="diary" title="进入交换日记">
-                            <img src="./assets/images/home-butterfly-soft.png" class="csyos-charm-bf bf-left" alt="">
-                            <img src="./assets/images/home-butterfly-line.png" class="csyos-charm-bf bf-right" alt="">
+                            <img src="${esc(ASSET_URLS.butterflySoft)}" class="csyos-charm-bf bf-left" alt="">
+                            <img src="${esc(ASSET_URLS.butterflyLine)}" class="csyos-charm-bf bf-right" alt="">
                         </div>
                     </div>
                 </div>
@@ -313,25 +340,25 @@ export class PhoneUI {
 
                 <!-- 3. Center Section: 3 Cascading Polaroids + Chuanjian Floating Butterfly -->
                 <div class="csyos-polaroids-stage">
-                    <div class="csyos-polaroid p-left" data-open="moments" title="朋友圈动态">
+                    <div class="csyos-polaroid p-left" data-open="moments" title="朋友圈">
                         <div class="csyos-polaroid-photo">
-                            ${charAvatar ? `<img src="${esc(charAvatar)}" alt="">` : `<div class="csyos-polaroid-ph">✨</div>`}
+                            ${charAvatar ? `<img src="${esc(charAvatar)}" alt="">` : `<div class="csyos-polaroid-ph">${ICONS.moments}</div>`}
                         </div>
                     </div>
-                    <div class="csyos-polaroid p-mid" data-open="chat" title="正在与 TA 连线">
+                    <div class="csyos-polaroid p-mid" data-open="chat" title="Message">
                         <div class="csyos-polaroid-photo">
-                            ${userAvatar ? `<img src="${esc(userAvatar)}" alt="">` : `<div class="csyos-polaroid-ph">🌸</div>`}
+                            ${userAvatar ? `<img src="${esc(userAvatar)}" alt="">` : `<div class="csyos-polaroid-ph">${ICONS.chat}</div>`}
                         </div>
                     </div>
-                    <div class="csyos-polaroid p-right" data-open="newspaper" title="昨日小报 / 梦境">
+                    <div class="csyos-polaroid p-right" data-open="newspaper" title="小报 / 梦境">
                         <div class="csyos-polaroid-photo">
-                            <div class="csyos-polaroid-ph">🌙</div>
+                            <div class="csyos-polaroid-ph">${ICONS.newspaper}</div>
                         </div>
                     </div>
 
                     <!-- CSY-OS Original Chuanjian Butterfly Center Entrance -->
-                    <button type="button" class="csyos-chuanjian-entry" data-open="chat" title="打开 Message 对话">
-                        <img src="./assets/images/home-entry-butterfly.png" alt="传笺">
+                    <button type="button" class="csyos-chuanjian-entry" data-open="chat" title="打开 Message">
+                        <img src="${esc(ASSET_URLS.butterflyEntry)}" alt="传笺">
                         <span class="csyos-chuanjian-lbl">传 笺</span>
                     </button>
                 </div>
@@ -341,34 +368,34 @@ export class PhoneUI {
                     <!-- Left 2x2 App Tiles -->
                     <div class="csyos-app-quad">
                         <button type="button" class="csyos-app-chip" data-open="moments">
-                            <span class="csyos-chip-ico" style="background:rgba(255,255,255,0.25)">✨</span>
+                            <span class="csyos-chip-ico">${ICONS.moments}</span>
                             <span class="csyos-chip-label">朋友圈</span>
                         </button>
                         <button type="button" class="csyos-app-chip" data-open="contacts">
-                            <span class="csyos-chip-ico" style="background:rgba(255,255,255,0.25)">👥</span>
+                            <span class="csyos-chip-ico">${ICONS.contacts}</span>
                             <span class="csyos-chip-label">通讯录</span>
                         </button>
                         <button type="button" class="csyos-app-chip" data-open="checkphone">
-                            <span class="csyos-chip-ico" style="background:rgba(255,255,255,0.25)">🔍</span>
+                            <span class="csyos-chip-ico">${ICONS.checkphone}</span>
                             <span class="csyos-chip-label">查手机</span>
                         </button>
                         <button type="button" class="csyos-app-chip" data-open="memory">
-                            <span class="csyos-chip-ico" style="background:rgba(255,255,255,0.25)">🧠</span>
+                            <span class="csyos-chip-ico">${ICONS.memory}</span>
                             <span class="csyos-chip-label">记忆星图</span>
                         </button>
                         <button type="button" class="csyos-app-chip" data-open="newspaper" style="grid-column: span 2">
-                            <span class="csyos-chip-ico" style="background:rgba(255,255,255,0.25)">📰</span>
+                            <span class="csyos-chip-ico">${ICONS.newspaper}</span>
                             <span class="csyos-chip-label">小报 / 清醒梦</span>
                         </button>
                     </div>
 
                     <!-- Right Column: Emo Cloud Music Disk + Neural Link -->
                     <div style="display:flex;flex-direction:column;gap:8px">
-                        <button type="button" class="csyos-music-card" data-open="newspaper" title="查看小报与潜意识回声">
+                        <button type="button" class="csyos-music-card" data-open="newspaper" title="小报与回声">
                             <div class="csyos-vinyl-disk">
                                 <div class="csyos-vinyl-ring"></div>
                                 <div class="csyos-vinyl-core">
-                                    <span>🎵</span>
+                                    ${ICONS.music}
                                 </div>
                             </div>
                             <div class="csyos-music-meta">
@@ -377,7 +404,7 @@ export class PhoneUI {
                             </div>
                         </button>
                         <button type="button" class="csyos-app-chip" data-open="sync" style="padding:6px 8px">
-                            <span class="csyos-chip-ico" style="background:rgba(255,255,255,0.25);width:22px;height:22px;font-size:12px">⚡</span>
+                            <span class="csyos-chip-ico" style="width:22px;height:22px">${ICONS.sync}</span>
                             <span class="csyos-chip-label" style="font-size:11px">神经链接</span>
                         </button>
                     </div>
@@ -533,16 +560,14 @@ export class PhoneUI {
                     <button type="button" class="csy-back-btn" data-back="home">‹</button>
                     <div class="csy-header-title">${esc(st.displayName || st.charState.name)}</div>
                     <div class="csy-header-actions">
-                        <button type="button" class="csy-icon-btn" id="csy-btn-contacts" title="切换/添加联系人">👥</button>
-                        <button type="button" class="csy-icon-btn" id="csy-btn-archive" title="归档近期线上聊天到线上记忆">🗂️</button>
-                        <button type="button" class="csy-icon-btn csy-bolt-btn" id="csy-btn-reply" title="触发角色回复（闪电按钮）" ${st.busy ? 'disabled' : ''}>⚡</button>
+                        <button type="button" class="csy-icon-btn" id="csy-btn-contacts" title="切换/添加联系人">${ICONS.contacts}</button>
+                        <button type="button" class="csy-icon-btn" id="csy-btn-archive" title="归档线上记忆">${ICONS.archive}</button>
+                        <button type="button" class="csy-icon-btn csy-bolt-btn" id="csy-btn-reply" title="触发角色回复" ${st.busy ? 'disabled' : ''}>${ICONS.reply}</button>
                     </div>
                 </div>
-                ${coverageWarn ? `<div class="csy-banner csy-banner-info csy-compact-banner">柏宝书：${esc(coverageMessage(st.baibai))}</div>` : ''}
                 ${isPhoneGroup ? `<label class="csy-speaker">下一位发言 <select id="csy-speaker">${phoneGroupMembers.map(m => `<option value="${esc(m.id)}" ${this.speaker === m.id ? 'selected' : ''}>${esc(m.alias || m.name)}</option>`).join('')}</select></label>` : ''}
                 ${isNativeGroup ? `<label class="csy-speaker">下一位发言 <select id="csy-speaker">${st.charState.groupMembers.filter(m => !m.disabled).map(m => `<option value="${esc(m.avatar)}" ${this.speaker === m.avatar ? 'selected' : ''}>${esc(m.name)}</option>`).join('')}</select></label>` : ''}
                 <div class="csy-chat-list" id="csy-chat-list">
-                    ${st.messages.length === 0 ? `<div class="csy-empty">这里只记录你和 ${esc(st.displayName || st.charState.name)} 在手机上的线上消息。<br>发一句话，然后点右上角 ⚡ 让 TA 回复（TA 会只读记得你们刚才在酒馆线下的经历）喵~</div>` : ''}
                     ${st.messages.map(m => {
                         const isUser = m.role === 'user';
                         const avatarSrc = isUser
@@ -558,25 +583,25 @@ export class PhoneUI {
                             <div class="csy-msg-content-col">
                                 ${showGroupSpeaker && !isUser ? `<span class="csy-msg-sender-name">${esc(m.meta?.speakerName || st.displayName || st.charState.name)}</span>` : ''}
                                 <div class="csy-bubble" ${isUser ? (bubbleColor ? `style="background:${esc(bubbleColor)}"` : '') : ''}>
-                                    ${m.type === 'transfer' ? `<div class="csy-tag-badge">💸 转账</div>` : ''}
-                                    ${m.type === 'poke' ? `<div class="csy-tag-badge">👋 拍了拍</div>` : ''}
+                                    ${m.type === 'transfer' ? `<div class="csy-tag-badge">转账</div>` : ''}
+                                    ${m.type === 'poke' ? `<div class="csy-tag-badge">拍了拍</div>` : ''}
                                     <div class="csy-bubble-text">${esc(m.content).replace(/\n/g, '<br>')}</div>
                                     <div class="csy-bubble-foot">
                                         <span>${fmtTime(m.createdAt)}</span>
-                                        ${!isUser && st.settings.ttsApi.enabled ? `<button type="button" data-speak="${esc(m.id)}" aria-label="朗读角色消息" ${st.busy ? 'disabled' : ''}>🔊</button>` : ''}
+                                        ${!isUser && st.settings.ttsApi.enabled ? `<button type="button" data-speak="${esc(m.id)}" aria-label="朗读角色消息" ${st.busy ? 'disabled' : ''}>${ICONS.speaker}</button>` : ''}
                                         <button type="button" class="csy-msg-del" data-del-msg="${esc(m.id)}" title="删除">×</button>
                                     </div>
                                 </div>
-                                ${m.innerVoice ? `<details class="csy-inner-voice"><summary>💭 心声</summary><div>${esc(m.innerVoice)}</div></details>` : ''}
+                                ${m.innerVoice ? `<details class="csy-inner-voice"><summary>心声</summary><div>${esc(m.innerVoice)}</div></details>` : ''}
                             </div>
                         </div>
                     `;}).join('')}
                     ${st.busy ? `<div class="csy-busy-pill">${esc(st.busyLabel || '处理中...')}</div>` : ''}
                 </div>
                 <div class="csy-chat-inputbar">
-                    <button type="button" class="csy-mini-btn" id="csy-btn-poke" title="拍一拍">👋</button>
-                    <button type="button" class="csy-mini-btn" id="csy-btn-transfer" title="模拟转账">💸</button>
-                    <textarea id="csy-chat-input" rows="1" placeholder="发条微信消息..."></textarea>
+                    <button type="button" class="csy-mini-btn" id="csy-btn-poke" title="拍一拍">${ICONS.poke}</button>
+                    <button type="button" class="csy-mini-btn" id="csy-btn-transfer" title="转账">${ICONS.transfer}</button>
+                    <textarea id="csy-chat-input" rows="1" placeholder="输入消息..."></textarea>
                     <button type="button" class="csy-send-btn" id="csy-btn-send">发送</button>
                 </div>
             </div>
@@ -684,7 +709,7 @@ export class PhoneUI {
                                 <button type="button" class="csy-primary-btn" id="csy-mem-add">添加线上记忆</button>
                             </div>
                         </div>
-                        ${st.onlineMemories.length === 0 ? `<div class="csy-empty">暂无线上记忆，聊几轮后可点右上角「归档线上」喵~</div>` : ''}
+                        ${st.onlineMemories.length === 0 ? `<div class="csy-empty">暂无线上记忆</div>` : ''}
                         ${st.onlineMemories.map(m => `
                             <div class="csy-card">
                                 <div class="csy-card-head">
@@ -755,7 +780,7 @@ export class PhoneUI {
                 <div class="csy-app-header csy-moments-header">
                     <button type="button" class="csy-back-btn" data-back="home">‹</button>
                     <div class="csy-header-title">朋友圈</div>
-                    <button type="button" class="csy-camera-btn" id="csy-mom-gen" title="发布新动态" ${st.busy ? 'disabled' : ''}>📷</button>
+                    <button type="button" class="csy-camera-btn" id="csy-mom-gen" title="发布新动态" ${st.busy ? 'disabled' : ''}>${ICONS.camera}</button>
                 </div>
                 <div class="csy-scroll csy-moments-scroll">
                     <!-- Moments WeChat Header Cover -->
@@ -771,7 +796,7 @@ export class PhoneUI {
 
                     ${st.busy ? `<div class="csy-busy-pill" style="margin:20px auto 0">${esc(st.busyLabel)}</div>` : ''}
                     <div class="csy-moments-feed">
-                        ${st.moments.length === 0 ? `<div class="csy-empty">点右上角 📷 相机，让 ${esc(st.displayName || st.charState.name)} 发一条朋友圈动态喵~</div>` : ''}
+                        ${st.moments.length === 0 ? `<div class="csy-empty">暂无动态</div>` : ''}
                         ${st.moments.map(m => {
                             const authorAvatar = (m.authorName === st.charState.name ? st.charState.avatarUrl : '') || '';
                             const authorLetter = (m.authorName || '友').slice(0, 1);
@@ -861,7 +886,7 @@ export class PhoneUI {
                 </div>
                 <div class="csy-scroll">
                     ${st.busy ? `<div class="csy-busy-pill">${esc(st.busyLabel)}</div>` : ''}
-                    ${items.length === 0 ? `<div class="csy-empty">点右上角「生成」，结合线上聊天和柏宝书线下记忆生成一期${this.newsTab === 'dream' ? '清醒梦' : '昨日小报'}喵~</div>` : ''}
+                    ${items.length === 0 ? `<div class="csy-empty">暂无内容</div>` : ''}
                     ${items.map(it => `
                         <div class="csy-card">
                             <div class="csy-card-head">
@@ -904,7 +929,7 @@ export class PhoneUI {
                 </div>
                 <div class="csy-scroll">
                     ${st.busy ? `<div class="csy-busy-pill">${esc(st.busyLabel)}</div>` : ''}
-                    ${!latest ? `<div class="csy-empty">点右上角「偷看一眼」，生成 ${esc(st.charState.name)} 手机里的备忘录、搜索记录和未发草稿喵~</div>` : `
+                    ${!latest ? `<div class="csy-empty">暂无记录</div>` : `
                         <div class="csy-card">
                             <div class="csy-section-title">📝 备忘录</div>
                             <ul class="csy-list">${(latest.notes || []).map(x => `<li>${esc(x)}</li>`).join('') || '<li>（空）</li>'}</ul>
