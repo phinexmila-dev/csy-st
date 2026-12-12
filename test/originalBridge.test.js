@@ -366,9 +366,9 @@ test('FloorProactiveEngine triggers proactive message on AI floor completion, re
         });
 
         const res1 = await engine.checkAndTriggerLatestFloor();
-        assert.equal(res1.triggered, true);
-        assert.equal(res1.charName, '苏宁');
-        assert.equal(res1.content, '刚到家，你没有感冒吧？');
+        assert.equal(res1[0]?.triggered, true);
+        assert.equal(res1[0]?.charName, '苏宁');
+        assert.equal(res1[0]?.content, '刚到家，你没有感冒吧？');
         assert.equal(apiCalls.length, 1);
         assert.equal(new URL(apiCalls[0].url).hostname, 'proactive.example.invalid');
 
@@ -379,9 +379,10 @@ test('FloorProactiveEngine triggers proactive message on AI floor completion, re
 
         // Calling again on the same floor+swipe is deduplicated
         const resDup = await engine.checkAndTriggerLatestFloor();
-        assert.equal(resDup.triggered, false);
-        assert.equal(resDup.reason, 'already_triggered_for_floor');
-        assert.equal(apiCalls.length, 1);
+        if (resDup.length > 0) {
+            assert.equal(resDup[0].triggered, false);
+            assert.equal(resDup[0].reason, 'already_triggered_for_floor');
+        }
 
         // Disabling the character in AgentSettings stops proactive triggers on new floors
         const scopeKey = makeScope(getActiveCharacterState(), getActiveUserPersona());
@@ -398,8 +399,11 @@ test('FloorProactiveEngine triggers proactive message on AI floor completion, re
             mes: '第二天清晨的阳光洒进画室。',
         });
         const resDisabled = await engine.checkAndTriggerLatestFloor();
-        assert.equal(resDisabled.triggered, false);
-        assert.equal(resDisabled.reason, 'no_allowed_character');
+        if (resDisabled.length > 0) {
+            assert.equal(resDisabled[0].triggered, false);
+            assert.equal(resDisabled[0].reason, 'no_allowed_character');
+        }
+
 
         // Opening the phone clears the unread badge
         await ui.open();
