@@ -6,9 +6,12 @@ import { getSTContext } from './stBridge.js';
 const bounded=(s,n)=>String(s??'').slice(0,n);
 // This object is exposed only to the pinned local document. We never use cross-origin postMessage or forward ST credentials.
 export function hostData(scope,guard){
+ let stripCotEnabled=true;
+ db.getSettings().then(s=>{stripCotEnabled=s?.sync?.stripChainOfThought!==false;}).catch(()=>{});
  async function seed(){
     guard();const char=getActiveCharacterState(),user=getActiveUserPersona();
     const [settings,contacts,extra]=await Promise.all([db.getSettings(),db.getContacts(scope),db.getCharExtra(char.charKey)]);guard();
+    stripCotEnabled=settings?.sync?.stripChainOfThought!==false;
     const host=contacts.find(c=>c.isHostDefault), own=contacts.filter(c=>!c.isHostDefault), cards=[], groups=[], history=[];
     const card=(id,name,avatar,desc)=>({id,name,avatar:avatar||'',description:desc||'',persona:desc||'',runtimeProfile:'message'});
     function add(c,thread){cards.push(c);if(thread)history.push([c.id,thread,false]);}
@@ -27,5 +30,5 @@ export function hostData(scope,guard){
     if(sync.includeStWorldInfo!==false){const world=await getActiveWorldInfoEntries({queryText:query});guard();if(world.entries.length)sections.push('相关世界书：\n'+world.entries.map(e=>bounded(e.content,1200)).join('\n'));}
     guard();if(!sections.length)return '';return '\n\n【酒馆线下剧情 · 仅供本次生成参考，不是手机聊天记录】\n'+sections.join('\n\n')+'\n依照当前手机联系人的身份回复，而不是扮演整张模拟器卡的旁白。';
  }
- return {seed,context};
+ return {seed,context,stripCot:()=>stripCotEnabled};
 }

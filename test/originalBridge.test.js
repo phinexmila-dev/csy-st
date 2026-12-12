@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parseHTML } from 'linkedom';
 import 'fake-indexeddb/auto';
 import { scopeNames, scopedStorage } from '../src/originalStorage.js';
-import { networkRule } from '../src/originalNetwork.js';
+import { networkRule, stripChainOfThought, sanitizeChatJsonPayload } from '../src/originalNetwork.js';
 import { bindAccount } from '../src/db.js';
 import { PhoneController } from '../src/phoneController.js';
 import { OriginalPhoneUI } from '../src/originalPhoneUI.js';
@@ -61,6 +61,38 @@ test('originalNetwork allows local assets & phone-configured APIs, blocks SillyT
     // Never forwards to SillyTavern's built-in /api/* endpoints or unconfigured hosts
     assert.equal(networkRule('/api/backends/chat-completions/generate', { href, method: 'POST', storage, originalRoot }), false);
     assert.equal(networkRule('https://unconfigured.example.invalid/v1/chat/completions', { href, method: 'POST', storage, originalRoot }), false);
+});
+
+test('stripChainOfThought & sanitizeChatJsonPayload strip <think>/<thought>/reasoning_content/Gemini thoughts cleanly', () => {
+    assert.equal(stripChainOfThought('<think>先分析一下角色性格</think>\n晚上好呀。'), '晚上好呀。');
+    assert.equal(stripChainOfThought('<thought>Step 1: check context</thought>刚忙完，你呢？'), '刚忙完，你呢？');
+    assert.equal(stripChainOfThought('一些代理截断了开头的思考过程</think>\n真正要说的话'), '真正要说的话');
+    assert.equal(stripChainOfThought('你好<think>未闭合的泄露思考'), '你好');
+
+    const openaiPayload = sanitizeChatJsonPayload({
+        choices: [{
+            message: {
+                role: 'assistant',
+                reasoning_content: '内部思维链不该显示',
+                content: '<reasoning>plan</reasoning>我到家了。',
+            },
+        }],
+    });
+    assert.equal(openaiPayload.choices[0].message.content, '我到家了。');
+    assert.equal('reasoning_content' in openaiPayload.choices[0].message, false);
+
+    const geminiPayload = sanitizeChatJsonPayload({
+        candidates: [{
+            content: {
+                parts: [
+                    { text: 'internal thought', thought: true },
+                    { text: '<thought>hmm</thought>明早见。' },
+                ],
+            },
+        }],
+    });
+    assert.equal(geminiPayload.candidates[0].content.parts.length, 1);
+    assert.equal(geminiPayload.candidates[0].content.parts[0].text, '明早见。');
 });
 
 test('OriginalPhoneUI inner butterfly menu switches mini/fullscreen without reloading iframe and closes back to Tavern', async () => {

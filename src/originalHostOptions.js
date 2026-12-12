@@ -8,6 +8,8 @@ export function makeHostOptions(controller,ui,onError){
  button('添加联系人',async()=>{if(!input.value.trim())throw Error('请先填写联系人姓名。');await controller.addContact({name:input.value.trim(),source:'manual'},{select:false});input.value='';});button('从柏宝书导入 NPC',()=>controller.importContactsFromBaiBai());
  const checkbox=document.createElement('input');checkbox.type='checkbox';const hide=document.createElement('label');hide.append(checkbox,document.createTextNode(' 隐藏卡名联系人（例如「xx模拟器」）'));el.append(hide);
  checkbox.onchange=()=>{controller.observeHost();controller.setHostContactHidden(checkbox.checked).then(()=>{if(ui.isOpen)ui.close();},e=>{checkbox.checked=!checkbox.checked;onError(e);});};
- const load=async()=>{const s=await getSettings();select.value=s.sync.offlineSource==='st_native'?'st_native':'baibai';controller.observeHost();if(controller.state.scopeKey){const state=await controller.refreshAll();checkbox.checked=state.hostContactHidden;}};
+ const cotBox=document.createElement('input');cotBox.type='checkbox';cotBox.checked=true;const cotLabel=document.createElement('label');cotLabel.append(cotBox,document.createTextNode(' 自动过滤回复中的思维链（<think>/<thought>/reasoning）'));el.append(cotLabel);
+ cotBox.onchange=()=>{saveSettings({sync:{stripChainOfThought:cotBox.checked}}).then(()=>{if(ui.isOpen)ui.close();},e=>{cotBox.checked=!cotBox.checked;onError(e);});};
+ const load=async()=>{const s=await getSettings();select.value=s.sync.offlineSource==='st_native'?'st_native':'baibai';cotBox.checked=s.sync.stripChainOfThought!==false;controller.observeHost();if(controller.state.scopeKey){const state=await controller.refreshAll();checkbox.checked=state.hostContactHidden;}};
  el.addEventListener('toggle',()=>{if(el.open)load().catch(onError);});return el;
 }

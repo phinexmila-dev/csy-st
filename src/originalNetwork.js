@@ -15,6 +15,162 @@ export function networkRule(raw,{href,method='GET',storage,draftBases=[],origina
  const urls=bases(storage);if(verb==='GET'&&/\/models\/?$/i.test(url.pathname))for(const v of draftBases)urls.add(v);
  return [...urls].some(v=>fits(v,url))?'provider':false;
 }
+const LLM_CHAT_PATH_RE=/(?:\/chat\/completions|\/responses|\/messages|:streamGenerateContent|:generateContent)\/?$/i;
+const COT_TAG_NAMES='think|thinking|thought|reasoning|reflection|inner_monologue|scratchpad';
+const COT_BLOCK_RE=new RegExp(`<(${COT_TAG_NAMES})(?:\\s[^>]*)?>[\\s\\S]*?<\\/\\1>\\s*`,'gi');
+const COT_UNCLOSED_RE=new RegExp(`<(${COT_TAG_NAMES})(?:\\s[^>]*)?>[\\s\\S]*$`,'i');
+const COT_ORPHAN_CLOSE_RE=new RegExp(`^[\\s\\S]*?<\\/(?:${COT_TAG_NAMES})>\\s*`,'i');
+const COT_OPEN_TAG_RE=new RegExp(`<(${COT_TAG_NAMES})(?:\\s[^>]*)?>`,'i');
+
+export function stripChainOfThought(text){
+ if(typeof text!=='string'||!text)return text;
+ let out=text.replace(COT_BLOCK_RE,'');
+ // Handle reverse proxies that drop the opening <think> tag and only emit a closing </think>
+ if(COT_ORPHAN_CLOSE_RE.test(out)&&!COT_OPEN_TAG_RE.test(out)){
+   out=out.replace(COT_ORPHAN_CLOSE_RE,'');
+ }
+ out=out.replace(COT_UNCLOSED_RE,'');
+ return out.trimStart();
+}
+
+export function sanitizeChatJsonPayload(data){
+ if(!data||typeof data!=='object')return data;
+ if(Array.isArray(data.choices)){
+   for(const ch of data.choices){
+     if(!ch||typeof ch!=='object')continue;
+     delete ch.reasoning_content;delete ch.reasoning;delete ch.thinking;delete ch.thought;
+     if(ch.message&&typeof ch.message==='object'){
+       delete ch.message.reasoning_content;delete ch.message.reasoning;delete ch.message.thinking;delete ch.message.thought;
+       if(typeof ch.message.content==='string'){
+         ch.message.content=stripChainOfThought(ch.message.content);
+       }else if(Array.isArray(ch.message.content)){
+         ch.message.content=ch.message.content
+           .filter(p=>p&&p.type!=='thinking'&&p.type!=='reasoning'&&p.type!=='redacted_thinking')
+           .map(p=>p&&typeof p.text==='string'?{...p,text:stripChainOfThought(p.text)}:p);
+       }
+     }
+   }
+ }
+ // Anthropic Messages format
+ if(Array.isArray(data.content)){
+   data.content=data.content
+     .filter(p=>p&&p.type!=='thinking'&&p.type!=='redacted_thinking')
+     .map(p=>p&&typeof p.text==='string'?{...p,text:stripChainOfThought(p.text)}:p);
+ }
+ // Gemini generateContent format
+ if(Array.isArray(data.candidates)){
+   for(const cand of data.candidates){
+     const parts=cand?.content?.parts;
+     if(!Array.isArray(parts))continue;
+     cand.content.parts=parts
+       .filter(p=>p&&!p.thought)
+       .map(p=>p&&typeof p.text==='string'?{...p,text:stripChainOfThought(p.text)}:p);
+   }
+ }
+ return data;
+}
+
+function createStreamingTagFilter(){
+ let insideTag=null, pending='';
+ const openRe=new RegExp(`<(${COT_TAG_NAMES})(?:\\s[^>]*)?>`,'i');
+ return function push(chunk){
+   if(typeof chunk!=='string'||!chunk)return '';
+   pending+=chunk;
+   let out='';
+   while(pending.length){
+     if(insideTag){
+       const closeTag=`</${insideTag}>`;
+       const lower=pending.toLowerCase();
+       const idx=lower.indexOf(closeTag);
+       if(idx!==-1){
+         pending=pending.slice(idx+closeTag.length);
+         insideTag=null;
+         continue;
+       }
+       // Keep only enough tail to match a split closing tag
+       const keep=Math.min(pending.length,closeTag.length+2);
+       pending=pending.slice(pending.length-keep);
+       break;
+     }
+     const m=openRe.exec(pending);
+     if(m){
+       out+=pending.slice(0,m.index);
+       insideTag=m[1].toLowerCase();
+       pending=pending.slice(m.index+m[0].length);
+       continue;
+     }
+     // Hold back a potential partial opening tag at the tail (e.g. "<thi")
+     const lt=pending.lastIndexOf('<');
+     if(lt!==-1&&pending.length-lt<=24){
+       out+=pending.slice(0,lt);
+       pending=pending.slice(lt);
+       break;
+     }
+     out+=pending;
+     pending='';
+   }
+   return out;
+ };
+}
+
+function filterSseResponse(res,w){
+ if(!res.body||typeof w.TransformStream!=='function')return res;
+ const dec=new TextDecoder(), enc=new TextEncoder();
+ const tagFilter=createStreamingTagFilter();
+ let lineBuf='';
+ const processLine=line=>{
+   if(!line.startsWith('data:'))return line;
+   const payload=line.slice(5).trim();
+   if(!payload||payload==='[DONE]')return line;
+   try{
+     const obj=JSON.parse(payload);
+     if(Array.isArray(obj.choices)){
+       for(const ch of obj.choices){
+         if(ch?.delta&&typeof ch.delta==='object'){
+           delete ch.delta.reasoning_content;delete ch.delta.reasoning;delete ch.delta.thinking;delete ch.delta.thought;
+           if(typeof ch.delta.content==='string'){
+             ch.delta.content=tagFilter(ch.delta.content);
+           }
+         }
+         if(ch?.message&&typeof ch.message==='object'){
+           delete ch.message.reasoning_content;delete ch.message.reasoning;delete ch.message.thinking;delete ch.message.thought;
+           if(typeof ch.message.content==='string'){
+             ch.message.content=stripChainOfThought(ch.message.content);
+           }
+         }
+       }
+     }
+     if(Array.isArray(obj.candidates)){
+       for(const cand of obj.candidates){
+         if(Array.isArray(cand?.content?.parts)){
+           cand.content.parts=cand.content.parts
+             .filter(p=>p&&!p.thought)
+             .map(p=>p&&typeof p.text==='string'?{...p,text:tagFilter(p.text)}:p);
+         }
+       }
+     }
+     return 'data: '+JSON.stringify(obj);
+   }catch{
+     return line;
+   }
+ };
+ const ts=new w.TransformStream({
+   transform(chunk,controller){
+     lineBuf+=dec.decode(chunk,{stream:true});
+     const lines=lineBuf.split('\n');
+     lineBuf=lines.pop()??'';
+     if(lines.length)controller.enqueue(enc.encode(lines.map(processLine).join('\n')+'\n'));
+   },
+   flush(controller){
+     lineBuf+=dec.decode();
+     if(lineBuf)controller.enqueue(enc.encode(processLine(lineBuf)));
+   },
+ });
+ const headers=new w.Headers(res.headers);
+ headers.delete('content-length');
+ return new w.Response(res.body.pipeThrough(ts),{status:res.status,statusText:res.statusText,headers});
+}
+
 export function installNetwork(w,env){
  const native=w.fetch.bind(w);const rule=(url,method)=>{
     if(!env.alive())throw new DOMException('酒馆会话已切换','AbortError');
@@ -39,7 +195,24 @@ export function installNetwork(w,env){
     const opts={headers,referrerPolicy:'no-referrer',credentials:kind==='asset'&&new URL(req.url).origin===w.location.origin?'same-origin':'omit',redirect:'error'};
     if(env.signal&&w.AbortSignal.any) opts.signal=w.AbortSignal.any([req.signal,env.signal]);
     if(!env.alive())throw new DOMException('会话已改变','AbortError');
-    const res=await native(req,opts);if(!env.alive())throw new DOMException('会话已改变','AbortError');return res;
+    const res=await native(req,opts);if(!env.alive())throw new DOMException('会话已改变','AbortError');
+    if(kind==='provider'&&req.method==='POST'&&res.ok&&LLM_CHAT_PATH_RE.test(new URL(req.url).pathname)&&(typeof env.stripCot!=='function'||env.stripCot())){
+      const ct=(res.headers.get('content-type')||'').toLowerCase();
+      if(ct.includes('text/event-stream')){
+        return filterSseResponse(res,w);
+      }
+      if(ct.includes('application/json')||!ct){
+        const rawText=await res.text();
+        try{
+          const cleaned=JSON.stringify(sanitizeChatJsonPayload(JSON.parse(rawText)));
+          const h=new w.Headers(res.headers);h.delete('content-length');
+          return new w.Response(cleaned,{status:res.status,statusText:res.statusText,headers:h});
+        }catch{
+          return new w.Response(rawText,{status:res.status,statusText:res.statusText,headers:res.headers});
+        }
+      }
+    }
+    return res;
  };
  if(w.XMLHttpRequest){const p=w.XMLHttpRequest.prototype,open=p.open;p.open=function(method,url,...args){rule(url,method);return open.call(this,method,url,...args);};}
  // Standalone cloud keepalive, unsolicited telemetry and push are not Tavern extension features.
