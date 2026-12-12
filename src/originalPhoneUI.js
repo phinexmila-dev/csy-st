@@ -47,12 +47,12 @@ export class OriginalPhoneUI {
    const vw=Math.max(320,Number(window.innerWidth)||390);
    const vh=Math.max(480,Number(window.innerHeight)||844);
    const isMobile=vw<=620;
-   // Strictly lock mini-window aspect ratio to 1:1.78 (width : height)
-   const ASPECT=1.78;
+   // Strictly lock mini-window aspect ratio to 1:1.85 (width : height)
+   const ASPECT=1.85;
    const baseW=390;
-   const baseH=Math.round(baseW*ASPECT);
+   const baseH=Math.round(baseW*ASPECT); // 722
    const maxW=isMobile?Math.round(vw*0.86):Math.min(368,Math.round(vw*0.44));
-   const maxH=isMobile?Math.round(vh*0.74):Math.min(680,Math.round(vh*0.80));
+   const maxH=isMobile?Math.round(vh*0.76):Math.min(700,Math.round(vh*0.82));
    const rawScale=Math.min(maxW/baseW,maxH/baseH,isMobile?0.88:0.92);
    const scale=Math.max(0.55,Math.min(0.92,rawScale));
    const w=Math.round(baseW*scale);
