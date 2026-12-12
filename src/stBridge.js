@@ -432,23 +432,193 @@ function isNonDialogueSystemBanner(extra, swipeExtra) {
     return false;
 }
 
+function compileRegexString(raw) {
+    const str = String(raw || '');
+    if (!str) return null;
+    try {
+        const m = str.match(/^\/([\s\S]+)\/([gimsuyd]*)$/);
+        if (m) return new RegExp(m[1], m[2]);
+        return new RegExp(str, 'g');
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Strictly read-only inspection of current SillyTavern Regex scripts
+ * (Global + Character Scoped + Preset). Never mutates Tavern's script objects.
+ */
+export function getSTRegexScripts(options = {}) {
+    const ctx = getSTContext();
+    if (!ctx) return [];
+    const regexMod = options?.stModules?.regex || cachedRegexModule;
+    const out = [];
+    const seen = new Set();
+
+    const pushList = (list, scope) => {
+        if (!Array.isArray(list)) return;
+        for (let i = 0; i < list.length; i++) {
+            const s = list[i];
+            if (!s || typeof s !== 'object') continue;
+            const id = String(s.id || `${scope}_${i}_${s.scriptName || 'unnamed'}`);
+            if (seen.has(id)) continue;
+            seen.add(id);
+            out.push({
+                id,
+                scriptName: String(s.scriptName || `未命名规则 #${i + 1}`),
+                scope,
+                findRegex: String(s.findRegex || ''),
+                replaceString: String(s.replaceString ?? ''),
+                tavernDisabled: Boolean(s.disabled),
+                markdownOnly: Boolean(s.markdownOnly),
+                promptOnly: Boolean(s.promptOnly),
+                placement: Array.isArray(s.placement) ? [...s.placement] : [],
+                minDepth: s.minDepth ?? null,
+                maxDepth: s.maxDepth ?? null,
+                rawScript: s,
+            });
+        }
+    };
+
+    // 1. Global regex scripts
+    pushList(ctx.extensionSettings?.regex, 'global');
+
+    // 2. Preset regex scripts (if ST exposes getScriptsByType)
+    if (typeof regexMod?.getScriptsByType === 'function') {
+        try {
+            const presetType = regexMod.SCRIPT_TYPES?.PRESET ?? 2;
+            pushList(regexMod.getScriptsByType(presetType, { allowedOnly: false }), 'preset');
+        } catch {
+            // optional on older ST versions
+        }
+    }
+
+    // 3. Character-scoped regex scripts
+    const charId = ctx.characterId;
+    const activeChar = Array.isArray(ctx.characters) && charId !== undefined && charId !== null
+        ? ctx.characters[charId]
+        : null;
+    pushList(activeChar?.data?.extensions?.regex_scripts, 'character');
+
+    return out;
+}
+
+function applyPhoneRegexScripts(text, scripts, overrides, { placement, characterOverride, isMarkdown, isPrompt, depth, regexMod }) {
+    let out = text;
+    const runNative = typeof regexMod?.runRegexScript === 'function' ? regexMod.runRegexScript : null;
+
+    for (const item of scripts) {
+        const enabled = Object.prototype.hasOwnProperty.call(overrides, item.id)
+            ? Boolean(overrides[item.id])
+            : !item.tavernDisabled;
+        if (!enabled) continue;
+
+        const matchesMode = (
+            (item.markdownOnly && isMarkdown)
+            || (item.promptOnly && isPrompt)
+            || (!item.markdownOnly && !item.promptOnly && !isMarkdown && !isPrompt)
+        );
+        if (!matchesMode) continue;
+
+        if (typeof depth === 'number') {
+            if (item.minDepth !== null && !Number.isNaN(Number(item.minDepth)) && Number(item.minDepth) >= -1 && depth < Number(item.minDepth)) continue;
+            if (item.maxDepth !== null && !Number.isNaN(Number(item.maxDepth)) && Number(item.maxDepth) >= 0 && depth > Number(item.maxDepth)) continue;
+        }
+
+        if (item.placement.length > 0 && !item.placement.includes(placement)) continue;
+
+        if (runNative && item.rawScript) {
+            try {
+                // Shallow clone with disabled:false so we NEVER mutate Tavern's script object.
+                out = runNative({ ...item.rawScript, disabled: false }, out, { characterOverride });
+            } catch {
+                // skip faulty script
+            }
+        } else {
+            const re = compileRegexString(item.findRegex);
+            if (re) {
+                try {
+                    out = out.replace(re, item.replaceString);
+                } catch {
+                    // skip faulty script
+                }
+            }
+        }
+        if (typeof out !== 'string' || !out.trim()) return '';
+    }
+    return out;
+}
+
+/**
+ * Strictly read-only inspection of hidden floors in ST's active chat.
+ * Never mutates ctx.chat[i].is_system.
+ */
+export function getHiddenSTFloors() {
+    const ctx = getSTContext();
+    if (!ctx || !Array.isArray(ctx.chat)) return [];
+    const charState = getActiveCharacterState();
+    if (!charState.usable) return [];
+
+    const hidden = [];
+    for (let i = 0; i < ctx.chat.length; i++) {
+        const m = ctx.chat[i];
+        if (!m || typeof m !== 'object') continue;
+
+        const hasValidSwipe = (
+            Array.isArray(m.swipes)
+            && Number.isInteger(m.swipe_id)
+            && m.swipe_id >= 0
+            && m.swipe_id < m.swipes.length
+            && typeof m.swipes[m.swipe_id] === 'string'
+        );
+        const swipeInfo = (
+            hasValidSwipe
+            && Array.isArray(m.swipe_info)
+            && m.swipe_info[m.swipe_id]
+            && typeof m.swipe_info[m.swipe_id] === 'object'
+        ) ? m.swipe_info[m.swipe_id] : null;
+        const extra = m.extra && typeof m.extra === 'object' ? m.extra : {};
+        const swipeExtra = swipeInfo?.extra && typeof swipeInfo.extra === 'object' ? swipeInfo.extra : {};
+
+        if (isNonDialogueSystemBanner(extra, swipeExtra)) continue;
+        if (!isHiddenOrSystemMessage(m, extra, swipeExtra)) continue;
+
+        const rawText = hasValidSwipe ? m.swipes[m.swipe_id] : (typeof m.mes === 'string' ? m.mes : '');
+        const cleanText = String(rawText).trim();
+        const isUser = Boolean(m.is_user);
+        hidden.push({
+            floor: i,
+            isUser,
+            name: normalizeId(m.name) || (isUser ? (normalizeId(ctx.name1) || 'User') : (normalizeId(ctx.name2) || charState.name || 'Char')),
+            preview: cleanText.replace(/\s+/g, ' ').slice(0, 120),
+            fullLength: cleanText.length,
+            sendDate: swipeInfo?.send_date || m.send_date || '',
+        });
+    }
+    return hidden;
+}
+
 /**
  * Reads recent visible messages from ST's active chat (strictly read-only).
  * Respects selected swipe, filters out hidden/private/omitted/system floors,
- * and returns [] during identity transitions when no usable chat is active.
+ * supports unlimited floor counts (limit = Infinity), phone-only unhidden floors,
+ * and phone-only Regex overrides without ever mutating Tavern state.
  */
 export function getRecentSTFloors(limit = 6, options = {}) {
     const ctx = getSTContext();
-    if (!ctx || !Array.isArray(ctx.chat) || !Number.isFinite(limit) || limit <= 0) return [];
+    const isUnlimited = limit === Infinity;
+    if (!ctx || !Array.isArray(ctx.chat) || (!isUnlimited && (!Number.isFinite(limit) || limit <= 0))) return [];
 
     const charState = getActiveCharacterState();
     if (!charState.usable) return [];
 
     const {
         includeHidden = false,
+        unhiddenFloors = null,
         includePrivate = false,
         includeOmitted = false,
         applyRegex = true,
+        regexOverrides = null,
         strictVisible = false,
         stModules = null,
         role = 'all',
@@ -457,11 +627,17 @@ export function getRecentSTFloors(limit = 6, options = {}) {
         maxCharsPerFloor = 0,
     } = options && typeof options === 'object' ? options : {};
 
+    const unhiddenSet = unhiddenFloors instanceof Set
+        ? unhiddenFloors
+        : (Array.isArray(unhiddenFloors) && unhiddenFloors.length ? new Set(unhiddenFloors.map(Number)) : null);
+
     const regexMod = stModules?.regex || cachedRegexModule;
     const regexFn = typeof regexMod?.getRegexedString === 'function'
         ? regexMod.getRegexedString
         : (typeof ctx.getRegexedString === 'function' ? ctx.getRegexedString : null);
     const regexPlacement = regexMod?.regex_placement || { USER_INPUT: 1, AI_OUTPUT: 2 };
+    const hasRegexOverrides = Boolean(regexOverrides && typeof regexOverrides === 'object' && Object.keys(regexOverrides).length > 0);
+    const overrideScripts = hasRegexOverrides ? getSTRegexScripts({ stModules }) : null;
 
     const rawVisible = [];
     for (let i = 0; i < ctx.chat.length; i++) {
@@ -487,7 +663,8 @@ export function getRecentSTFloors(limit = 6, options = {}) {
         const swipeExtra = swipeInfo?.extra && typeof swipeInfo.extra === 'object' ? swipeInfo.extra : {};
 
         if (isNonDialogueSystemBanner(extra, swipeExtra)) continue;
-        if (!includeHidden && isHiddenOrSystemMessage(m, extra, swipeExtra)) continue;
+        const isUnhiddenInPhone = unhiddenSet ? unhiddenSet.has(i) : false;
+        if (!includeHidden && !isUnhiddenInPhone && isHiddenOrSystemMessage(m, extra, swipeExtra)) continue;
         if (!includePrivate && isPrivateMessage(m, extra, swipeExtra)) continue;
         if (!includeOmitted && isOmittedMessage(extra, swipeExtra)) continue;
 
@@ -514,7 +691,20 @@ export function getRecentSTFloors(limit = 6, options = {}) {
         const item = rawVisible[idx];
         let text = item.rawText;
 
-        if (applyRegex !== false && regexFn) {
+        if (applyRegex !== false && hasRegexOverrides && overrideScripts) {
+            const depth = totalVisible - 1 - idx;
+            const placement = item.isUser ? (regexPlacement.USER_INPUT ?? 1) : (regexPlacement.AI_OUTPUT ?? 2);
+            const charOverride = item.isUser ? undefined : item.name;
+            if (strictVisible) {
+                text = applyPhoneRegexScripts(text, overrideScripts, regexOverrides, {
+                    placement, characterOverride: charOverride, isMarkdown: true, isPrompt: false, depth, regexMod,
+                });
+                if (!text.trim()) continue;
+            }
+            text = applyPhoneRegexScripts(text, overrideScripts, regexOverrides, {
+                placement, characterOverride: charOverride, isMarkdown: false, isPrompt: true, depth, regexMod,
+            }).trim();
+        } else if (applyRegex !== false && regexFn) {
             const depth = totalVisible - 1 - idx;
             const placement = item.isUser ? (regexPlacement.USER_INPUT ?? 1) : (regexPlacement.AI_OUTPUT ?? 2);
             try {
@@ -534,7 +724,7 @@ export function getRecentSTFloors(limit = 6, options = {}) {
             } catch {
                 if(strictVisible)continue; // never fall back to a floor whose visibility could not be verified
             }
-        } else if(strictVisible&&isSTBrowserRuntime()&&!regexFn){
+        } else if(applyRegex !== false && strictVisible && isSTBrowserRuntime() && !regexFn){
             // A broken/absent engine must not inadvertently disclose raw stored chat.
             const el=document.querySelector(`#chat .mes[mesid="${item.floor}"] .mes_text`);if(!el||!el.getClientRects().length)continue;
             // The screen cannot prove that a prompt-only rule didn't cut additional content.
@@ -556,7 +746,7 @@ export function getRecentSTFloors(limit = 6, options = {}) {
         });
     }
 
-    return visible.slice(-Math.floor(limit));
+    return isUnlimited ? visible : visible.slice(-Math.floor(limit));
 }
 
 function parseWIDecorators(content) {

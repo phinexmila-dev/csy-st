@@ -1,8 +1,7 @@
 import * as db from './db.js';
-import { getActiveCharacterState, getActiveUserPersona, getRecentSTFloors, getActiveWorldInfoEntries } from './stBridge.js';
+import { getActiveCharacterState, getActiveUserPersona, getRecentSTFloors, getActiveWorldInfoEntries, getSTRegexScripts, getHiddenSTFloors, getSTContext } from './stBridge.js';
 import { makeThreadScope } from './phoneController.js';
 import { readBaiBaiOfflineContext } from './baibaiBridge.js';
-import { getSTContext } from './stBridge.js';
 const bounded=(s,n)=>String(s??'').slice(0,n);
 // This object is exposed only to the pinned local document. We never use cross-origin postMessage or forward ST credentials.
 export function hostData(scope,guard){
@@ -34,10 +33,18 @@ export function hostData(scope,guard){
     if(bookReady){
         query=bounded(book.formattedContext,14000);sections.push(query);
     }else if(sync.offlineSource==='st_native'||sync.includeStRecentFloors!==false||book!==null){
+        const sendAll=Boolean(sync.sendAllStFloors);
         const rawCount=Number(sync.stRecentFloorsCount??6);
-        const count=Math.min(40,Math.max(0,Number.isFinite(rawCount)?rawCount:6));
-        const effectiveCount=count||(book!==null?6:0);
-        const floors=effectiveCount>0?getRecentSTFloors(effectiveCount,{applyRegex:true,strictVisible:true}):[];
+        const count=Math.max(0,Number.isFinite(rawCount)?Math.floor(rawCount):6);
+        const effectiveLimit=sendAll?Infinity:(count||(book!==null?6:0));
+        const unhiddenFloors=Array.isArray(sync.phoneUnhiddenFloorsByScope?.[scope])?sync.phoneUnhiddenFloorsByScope[scope]:[];
+        const regexOverrides=sync.phoneRegexOverrides&&typeof sync.phoneRegexOverrides==='object'?sync.phoneRegexOverrides:{};
+        const floors=(effectiveLimit===Infinity||effectiveLimit>0)?getRecentSTFloors(effectiveLimit,{
+            applyRegex:sync.applyStRegex!==false,
+            regexOverrides,
+            unhiddenFloors,
+            strictVisible:sync.applyStRegex!==false,
+        }):[];
         query=floors.map(f=>`[第${f.floor}楼] ${f.name}: ${bounded(f.text,850)}`).join('\n');
         if(query)sections.push(query);
     }
@@ -52,15 +59,43 @@ export function hostData(scope,guard){
     const offlineSource=s.sync.offlineSource==='st_native'?'st_native':'baibai';
     cachedOfflineSource=offlineSource;
     stripCotEnabled=s.sync.stripChainOfThought!==false;
+
+    const overrides=s.sync.phoneRegexOverrides&&typeof s.sync.phoneRegexOverrides==='object'?s.sync.phoneRegexOverrides:{};
+    const regexScripts=getSTRegexScripts().map(r=>({
+        id:r.id,
+        scriptName:r.scriptName,
+        scope:r.scope,
+        findRegex:r.findRegex,
+        tavernEnabled:!r.tavernDisabled,
+        phoneEnabled:Object.prototype.hasOwnProperty.call(overrides,r.id)?Boolean(overrides[r.id]):!r.tavernDisabled,
+        overridden:Object.prototype.hasOwnProperty.call(overrides,r.id),
+    }));
+
+    const unhiddenArr=Array.isArray(s.sync.phoneUnhiddenFloorsByScope?.[scope])?s.sync.phoneUnhiddenFloorsByScope[scope]:[];
+    const unhiddenSet=new Set(unhiddenArr.map(Number));
+    const hiddenFloors=getHiddenSTFloors().map(h=>({
+        floor:h.floor,
+        isUser:h.isUser,
+        name:h.name,
+        preview:h.preview,
+        fullLength:h.fullLength,
+        unhiddenInPhone:unhiddenSet.has(h.floor),
+    }));
+
+    const rawCount=Number(s.sync.stRecentFloorsCount??6);
     return {
         offlineSource,
-        stRecentFloorsCount:Math.min(40,Math.max(0,Number(s.sync.stRecentFloorsCount??6))),
+        sendAllStFloors:Boolean(s.sync.sendAllStFloors),
+        stRecentFloorsCount:Math.max(0,Number.isFinite(rawCount)?Math.floor(rawCount):6),
         includeStWorldInfo:s.sync.includeStWorldInfo!==false,
+        applyStRegex:s.sync.applyStRegex!==false,
         stripChainOfThought:stripCotEnabled,
         charName:char.name||'未选择角色',
         baibaiAvailable:Boolean(book?.available),
         baibaiMatched:Boolean(book?.available&&book?.chatMatched),
         baibaiHasSummary:Boolean(book?.available&&book?.chatMatched&&book?.formattedContext),
+        regexScripts,
+        hiddenFloors,
     };
  }
  async function saveMemorySettings(patch={}){
@@ -72,17 +107,42 @@ export function hostData(scope,guard){
         nextSync.includeBaiBaiBook=patch.offlineSource!=='st_native';
         cachedOfflineSource=patch.offlineSource;
     }
+    if(typeof patch.sendAllStFloors==='boolean'){
+        nextSync.sendAllStFloors=patch.sendAllStFloors;
+        if(patch.sendAllStFloors)nextSync.includeStRecentFloors=true;
+    }
     if(patch.stRecentFloorsCount!==undefined){
-        const n=Math.min(40,Math.max(0,Math.floor(Number(patch.stRecentFloorsCount)||0)));
+        const n=Math.max(0,Math.floor(Number(patch.stRecentFloorsCount)||0));
         nextSync.stRecentFloorsCount=n;
-        nextSync.includeStRecentFloors=n>0;
+        nextSync.includeStRecentFloors=nextSync.sendAllStFloors||n>0;
     }
     if(typeof patch.includeStWorldInfo==='boolean')nextSync.includeStWorldInfo=patch.includeStWorldInfo;
+    if(typeof patch.applyStRegex==='boolean')nextSync.applyStRegex=patch.applyStRegex;
     if(typeof patch.stripChainOfThought==='boolean'){
         nextSync.stripChainOfThought=patch.stripChainOfThought;
         stripCotEnabled=patch.stripChainOfThought;
     }
-    nextSync.applyStRegex=true;
+    if(patch.toggleRegex&&typeof patch.toggleRegex.id==='string'){
+        const prev=current.sync.phoneRegexOverrides&&typeof current.sync.phoneRegexOverrides==='object'?{...current.sync.phoneRegexOverrides}:{};
+        prev[patch.toggleRegex.id]=Boolean(patch.toggleRegex.enabled);
+        nextSync.phoneRegexOverrides=prev;
+    }
+    if(patch.resetRegexOverrides){
+        nextSync.phoneRegexOverrides={};
+    }
+    if(patch.toggleUnhiddenFloor&&Number.isInteger(patch.toggleUnhiddenFloor.floor)){
+        const map=current.sync.phoneUnhiddenFloorsByScope&&typeof current.sync.phoneUnhiddenFloorsByScope==='object'?{...current.sync.phoneUnhiddenFloorsByScope}:{};
+        const set=new Set(Array.isArray(map[scope])?map[scope].map(Number):[]);
+        if(patch.toggleUnhiddenFloor.unhide)set.add(patch.toggleUnhiddenFloor.floor);
+        else set.delete(patch.toggleUnhiddenFloor.floor);
+        map[scope]=[...set].sort((a,b)=>a-b);
+        nextSync.phoneUnhiddenFloorsByScope=map;
+    }
+    if(Array.isArray(patch.setUnhiddenFloors)){
+        const map=current.sync.phoneUnhiddenFloorsByScope&&typeof current.sync.phoneUnhiddenFloorsByScope==='object'?{...current.sync.phoneUnhiddenFloorsByScope}:{};
+        map[scope]=[...new Set(patch.setUnhiddenFloors.map(Number).filter(Number.isInteger))].sort((a,b)=>a-b);
+        nextSync.phoneUnhiddenFloorsByScope=map;
+    }
     await db.saveSettings({sync:nextSync});
     return getMemorySettings();
  }

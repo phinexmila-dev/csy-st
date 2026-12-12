@@ -55,9 +55,12 @@ export const DEFAULT_SETTINGS = {
         includeStWorldInfo: true,
         includeBaiBaiBook: true,
         includeStRecentFloors: true,
+        sendAllStFloors: false,
         applyStRegex: true,
         stripChainOfThought: true,
         stRecentFloorsCount: 6,
+        phoneRegexOverrides: {},
+        phoneUnhiddenFloorsByScope: {},
         onlineContextCount: 30,
         onlineMemoryRecallCount: 6,
     },
@@ -210,8 +213,10 @@ async function idbGetByCharKey(storeName, charKey) {
 function deepMerge(target, source) {
     if (!source || typeof source !== 'object') return structuredClone(target);
     const out = structuredClone(target);
+    const isDynamicMap = Object.keys(target).length === 0;
     for (const [k, v] of Object.entries(source)) {
-        if (!Object.hasOwn(target, k) || ['__proto__', 'constructor', 'prototype'].includes(k)) continue;
+        if (['__proto__', 'constructor', 'prototype'].includes(k)) continue;
+        if (!isDynamicMap && !Object.hasOwn(target, k)) continue;
         if (v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' && !Array.isArray(out[k])) {
             out[k] = deepMerge(out[k], v);
         } else if (v !== undefined) {

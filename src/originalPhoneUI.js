@@ -1,6 +1,6 @@
 import {scopeNames} from './originalStorage.js';
 import {hostData} from './originalHostBridge.js';
-const entryUrl=new URL('../original/index.html?v=4',import.meta.url);
+const entryUrl=new URL('../original/index.html?v=5',import.meta.url);
 const entry=entryUrl.href;
 const butterfly=new URL('../original/assets/chuanjian/home-entry-butterfly.png',import.meta.url);
 export class OriginalPhoneUI {

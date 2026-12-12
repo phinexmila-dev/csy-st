@@ -141,13 +141,61 @@ test('hostData memory settings switch between BaiBaiBook and ST native floors, a
         assert.match(ctxFallback, /酒馆线下剧情/);
         assert.match(ctxFallback, /第\d+楼/);
 
-        // Switch to st_native in-phone
-        const updated = await bridge.saveMemorySettings({ offlineSource: 'st_native', stRecentFloorsCount: 10, stripChainOfThought: false });
+        // Switch to st_native in-phone with >40 floors (unlimited), phone-only Regex override & phone-only unhidden floor
+        const ctx = globalThis.SillyTavern.getContext();
+        const stRegexScript = {
+            id: 'rx-secret',
+            scriptName: '裁剪括号备注',
+            findRegex: '/\\【密注[^】]*\\】/g',
+            replaceString: '',
+            disabled: false,
+            promptOnly: true,
+            placement: [2],
+        };
+        ctx.extensionSettings = { regex: [stRegexScript] };
+        ctx.chat.push({
+            name: 'Char',
+            is_user: false,
+            is_system: true,
+            mes: '这是一条被酒馆隐藏的剧情楼层。',
+        });
+        ctx.chat.push({
+            name: 'Char',
+            is_user: false,
+            is_system: false,
+            mes: '正文内容【密注：不该给酒馆看】',
+        });
+        const hiddenFloorIdx = ctx.chat.length - 2;
+
+        const updated = await bridge.saveMemorySettings({
+            offlineSource: 'st_native',
+            stRecentFloorsCount: 120,
+            stripChainOfThought: false,
+            toggleRegex: { id: 'rx-secret', enabled: false },
+            toggleUnhiddenFloor: { floor: hiddenFloorIdx, unhide: true },
+        });
         assert.equal(updated.offlineSource, 'st_native');
-        assert.equal(updated.stRecentFloorsCount, 10);
+        assert.equal(updated.stRecentFloorsCount, 120);
         assert.equal(updated.stripChainOfThought, false);
         assert.equal(bridge.memoryLabel(), '酒馆楼层');
         assert.equal(bridge.stripCot(), false);
+
+        // Tavern's own Regex flag and hidden flag MUST remain completely untouched
+        assert.equal(stRegexScript.disabled, false);
+        assert.equal(ctx.chat[hiddenFloorIdx].is_system, true);
+
+        // Phone settings expose the Regex script (tavernEnabled=true, phoneEnabled=false) and hidden floor (unhiddenInPhone=true)
+        assert.equal(updated.regexScripts.length, 1);
+        assert.equal(updated.regexScripts[0].tavernEnabled, true);
+        assert.equal(updated.regexScripts[0].phoneEnabled, false);
+        const hiddenEntry = updated.hiddenFloors.find(h => h.floor === hiddenFloorIdx);
+        assert.ok(hiddenEntry);
+        assert.equal(hiddenEntry.unhiddenInPhone, true);
+
+        // Phone context now includes the phone-unhidden floor and skips the phone-disabled Regex
+        const nativeCtx = await bridge.context();
+        assert.match(nativeCtx, /这是一条被酒馆隐藏的剧情楼层/);
+        assert.match(nativeCtx, /密注：不该给酒馆看/);
     } finally {
         delete globalThis.SillyTavern;
         delete globalThis.STBaiBaiBook;

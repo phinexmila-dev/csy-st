@@ -5,6 +5,12 @@ import { t as jsxMod } from '../original/assets/jsx-runtime-DDrWIXeu.js';
 const React = toEsm(reactMod(), 1);
 const { jsx, jsxs } = toEsm(jsxMod(), 1);
 
+const SCOPE_LABELS = {
+    global: '全局',
+    character: '角色卡',
+    preset: '预设',
+};
+
 function resolveBridge() {
     const direct = globalThis.__csyStMemorySettings;
     if (direct && typeof direct.get === 'function' && typeof direct.save === 'function') {
@@ -40,6 +46,8 @@ export default function TavernMemorySettings() {
     const [saving, setSaving] = React.useState(false);
     const [notice, setNotice] = React.useState('');
     const [errorText, setErrorText] = React.useState('');
+    const [showRegex, setShowRegex] = React.useState(false);
+    const [showHidden, setShowHidden] = React.useState(false);
 
     const load = React.useCallback(() => {
         let active = true;
@@ -103,13 +111,22 @@ export default function TavernMemorySettings() {
         });
     }
 
+    const floorLabel = data.sendAllStFloors
+        ? '全部可见楼层'
+        : `最近 ${data.stRecentFloorsCount || 0} 楼`;
+    const regexLabel = data.applyStRegex ? '已启用小手机 Regex 过滤' : '已关闭小手机 Regex 过滤';
     const effectiveText = data.offlineSource === 'st_native'
-        ? `当前生效：酒馆原生可见楼层（最近 ${data.stRecentFloorsCount} 楼，已过滤隐藏楼层与 Regex 裁剪）`
+        ? `当前生效：酒馆原生上下文（${floorLabel}，${regexLabel}）`
         : data.baibaiHasSummary
             ? '当前生效：柏宝书（已连接并匹配当前存档）'
             : data.baibaiAvailable
-                ? `当前生效：柏宝书已开启但本存档暂无摘要，已自动兜底酒馆可见楼层（最近 ${data.stRecentFloorsCount || 6} 楼）`
-                : `当前生效：未检测到柏宝书，已自动改发酒馆可见楼层（最近 ${data.stRecentFloorsCount || 6} 楼）`;
+                ? `当前生效：柏宝书已开启但本存档暂无摘要，已自动兜底酒馆可见楼层（${data.sendAllStFloors ? '全部可见楼层' : `最近 ${data.stRecentFloorsCount || 6} 楼`}）`
+                : `当前生效：未检测到柏宝书，已自动改发酒馆可见楼层（${data.sendAllStFloors ? '全部可见楼层' : `最近 ${data.stRecentFloorsCount || 6} 楼`}）`;
+
+    const regexScripts = Array.isArray(data.regexScripts) ? data.regexScripts : [];
+    const hiddenFloors = Array.isArray(data.hiddenFloors) ? data.hiddenFloors : [];
+    const hasRegexOverrides = regexScripts.some(r => r.overridden);
+    const unhiddenCount = hiddenFloors.filter(h => h.unhiddenInPhone).length;
 
     const modeOption = (value, title, desc) => {
         const active = data.offlineSource === value;
@@ -163,6 +180,7 @@ export default function TavernMemorySettings() {
     return jsxs('div', {
         className: 'space-y-4',
         children: [
+            // Live status card
             jsxs('div', {
                 className: 'bg-white/70 backdrop-blur-sm rounded-2xl p-4 shadow-sm border border-white/60 space-y-1.5',
                 children: [
@@ -177,6 +195,7 @@ export default function TavernMemorySettings() {
                 ],
             }),
 
+            // Source selector (Two-way choice)
             jsxs('div', {
                 className: 'space-y-2',
                 children: [
@@ -189,38 +208,58 @@ export default function TavernMemorySettings() {
                     modeOption(
                         'st_native',
                         '酒馆楼层（原生上下文 + Regex）',
-                        '直接发送酒馆当前可见楼层，自动过滤隐藏楼层与被酒馆 Regex 裁剪掉的内容。',
+                        '直接发送酒馆当前可见楼层，支持下方独立管理小手机 Regex 与隐藏楼层。',
                     ),
                 ],
             }),
 
+            // Floor count (unlimited) & basic toggles
             jsxs('div', {
                 className: 'bg-white/70 backdrop-blur-sm rounded-2xl px-4 py-3 shadow-sm border border-white/60 divide-y divide-slate-100',
                 children: [
-                    jsxs('div', {
-                        className: 'flex items-center justify-between gap-3 py-2',
-                        children: [
-                            jsxs('div', {
-                                children: [
-                                    jsx('div', { className: 'text-sm font-medium text-slate-700', children: '附带最近可见楼层数' }),
-                                    jsx('div', { className: 'text-xs text-slate-400 mt-0.5', children: '使用酒馆楼层或柏宝书自动兜底时生效（0 ~ 40）' }),
-                                ],
-                            }),
-                            jsx('input', {
-                                type: 'number',
-                                min: 0,
-                                max: 40,
-                                value: data.stRecentFloorsCount,
-                                disabled: saving,
-                                onChange: e => {
-                                    const n = Math.min(40, Math.max(0, Number(e.target.value || 0)));
-                                    setData(prev => ({ ...prev, stRecentFloorsCount: n }));
-                                    update({ stRecentFloorsCount: n });
-                                },
-                                className: 'w-16 text-center rounded-xl border border-slate-200 bg-white px-2 py-1 text-sm text-slate-700',
-                            }),
-                        ],
-                    }),
+                    toggleRow(
+                        '发送全部可见楼层（不限楼层数）',
+                        '开启后直接附带当前存档全部可见楼层',
+                        Boolean(data.sendAllStFloors),
+                        v => update({ sendAllStFloors: v }),
+                    ),
+                    !data.sendAllStFloors
+                        ? jsxs('div', {
+                            className: 'flex items-center justify-between gap-3 py-3',
+                            children: [
+                                jsxs('div', {
+                                    children: [
+                                        jsx('div', { className: 'text-sm font-medium text-slate-700', children: '附带最近可见楼层数' }),
+                                        jsx('div', { className: 'text-xs text-slate-400 mt-0.5', children: '不设上限，填 0 表示不附带楼层' }),
+                                    ],
+                                }),
+                                jsx('input', {
+                                    type: 'number',
+                                    min: 0,
+                                    step: 1,
+                                    value: data.stRecentFloorsCount,
+                                    disabled: saving,
+                                    onChange: e => {
+                                        const raw = e.target.value;
+                                        if (raw === '') {
+                                            setData(prev => ({ ...prev, stRecentFloorsCount: '' }));
+                                            return;
+                                        }
+                                        const n = Math.max(0, Math.floor(Number(raw) || 0));
+                                        setData(prev => ({ ...prev, stRecentFloorsCount: n }));
+                                        update({ stRecentFloorsCount: n });
+                                    },
+                                    onBlur: () => {
+                                        if (data.stRecentFloorsCount === '') {
+                                            setData(prev => ({ ...prev, stRecentFloorsCount: 0 }));
+                                            update({ stRecentFloorsCount: 0 });
+                                        }
+                                    },
+                                    className: 'w-20 text-center rounded-xl border border-slate-200 bg-white px-2 py-1 text-sm text-slate-700',
+                                }),
+                            ],
+                        })
+                        : null,
                     toggleRow(
                         '附带酒馆世界书',
                         '读取当前生效的角色书、全局书与聊天世界书条目',
@@ -233,6 +272,190 @@ export default function TavernMemorySettings() {
                         data.stripChainOfThought,
                         v => update({ stripChainOfThought: v }),
                     ),
+                ],
+            }),
+
+            // Phone-independent Regex viewer & per-script toggles
+            jsxs('div', {
+                className: 'bg-white/70 backdrop-blur-sm rounded-2xl px-4 py-3 shadow-sm border border-white/60 space-y-2',
+                children: [
+                    toggleRow(
+                        '小手机内启用 Regex 过滤',
+                        '仅影响小手机读取楼层，不会改动酒馆本身的 Regex 开关',
+                        data.applyStRegex,
+                        v => update({ applyStRegex: v }),
+                    ),
+                    jsxs('button', {
+                        type: 'button',
+                        onClick: () => setShowRegex(v => !v),
+                        className: 'w-full flex items-center justify-between pt-2 border-t border-slate-100 text-xs font-medium text-teal-600',
+                        children: [
+                            jsx('span', { children: `查看当前 Regex 规则（共 ${regexScripts.length} 条）` }),
+                            jsx('span', { children: showRegex ? '收起 ▲' : '展开 ▼' }),
+                        ],
+                    }),
+                    showRegex
+                        ? jsxs('div', {
+                            className: 'space-y-2 pt-1',
+                            children: [
+                                hasRegexOverrides
+                                    ? jsxs('div', {
+                                        className: 'flex items-center justify-between text-xs text-slate-500 bg-slate-50/90 rounded-xl px-3 py-2',
+                                        children: [
+                                            jsx('span', { children: '已为小手机自定义部分规则开关（酒馆原开关未变）' }),
+                                            jsx('button', {
+                                                type: 'button',
+                                                disabled: saving,
+                                                onClick: () => update({ resetRegexOverrides: true }),
+                                                className: 'text-teal-600 font-medium shrink-0 ml-2',
+                                                children: '恢复跟随酒馆',
+                                            }),
+                                        ],
+                                    })
+                                    : null,
+                                regexScripts.length === 0
+                                    ? jsx('div', { className: 'text-xs text-slate-400 py-2 text-center', children: '当前酒馆未检测到 Regex 规则。' })
+                                    : regexScripts.map(r => jsxs('div', {
+                                        className: 'rounded-xl border border-slate-100 bg-white/80 p-3 space-y-1.5',
+                                        children: [
+                                            jsxs('div', {
+                                                className: 'flex items-center justify-between gap-2',
+                                                children: [
+                                                    jsxs('div', {
+                                                        className: 'flex items-center gap-1.5 min-w-0',
+                                                        children: [
+                                                            jsx('span', { className: 'text-xs font-medium text-slate-800 truncate', children: r.scriptName }),
+                                                            jsx('span', {
+                                                                className: 'text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 shrink-0',
+                                                                children: SCOPE_LABELS[r.scope] || r.scope,
+                                                            }),
+                                                            jsx('span', {
+                                                                className: `text-[10px] px-1.5 py-0.5 rounded shrink-0 ${r.tavernEnabled ? 'bg-emerald-50 text-emerald-600' : 'bg-slate-100 text-slate-400'}`,
+                                                                children: r.tavernEnabled ? '酒馆开' : '酒馆关',
+                                                            }),
+                                                        ],
+                                                    }),
+                                                    jsxs('label', {
+                                                        className: 'flex items-center gap-1.5 text-[11px] text-slate-600 shrink-0 cursor-pointer',
+                                                        children: [
+                                                            jsx('span', { children: r.phoneEnabled ? '小手机开' : '小手机关' }),
+                                                            jsx('input', {
+                                                                type: 'checkbox',
+                                                                checked: Boolean(r.phoneEnabled),
+                                                                disabled: saving || !data.applyStRegex,
+                                                                onChange: e => update({ toggleRegex: { id: r.id, enabled: e.target.checked } }),
+                                                                className: 'w-4 h-4 accent-teal-600',
+                                                            }),
+                                                        ],
+                                                    }),
+                                                ],
+                                            }),
+                                            r.findRegex
+                                                ? jsx('div', {
+                                                    className: 'text-[11px] font-mono text-slate-400 break-all bg-slate-50 rounded-lg px-2 py-1',
+                                                    children: r.findRegex.slice(0, 140),
+                                                })
+                                                : null,
+                                        ],
+                                    }, r.id)),
+                            ],
+                        })
+                        : null,
+                ],
+            }),
+
+            // Hidden floors inspector & phone-only unhide toggles
+            jsxs('div', {
+                className: 'bg-white/70 backdrop-blur-sm rounded-2xl px-4 py-3 shadow-sm border border-white/60 space-y-2',
+                children: [
+                    jsxs('button', {
+                        type: 'button',
+                        onClick: () => setShowHidden(v => !v),
+                        className: 'w-full flex items-center justify-between text-left',
+                        children: [
+                            jsxs('div', {
+                                children: [
+                                    jsx('div', { className: 'text-sm font-medium text-slate-700', children: `查看隐藏楼层（共 ${hiddenFloors.length} 楼）` }),
+                                    jsx('div', {
+                                        className: 'text-xs text-slate-400 mt-0.5',
+                                        children: unhiddenCount > 0
+                                            ? `已在小手机内取消隐藏 ${unhiddenCount} 楼（不影响酒馆隐藏状态）`
+                                            : '查看酒馆中隐藏的楼层，可单独在小手机内取消隐藏',
+                                    }),
+                                ],
+                            }),
+                            jsx('span', { className: 'text-xs font-medium text-teal-600 shrink-0 ml-2', children: showHidden ? '收起 ▲' : '展开 ▼' }),
+                        ],
+                    }),
+                    showHidden
+                        ? jsxs('div', {
+                            className: 'space-y-2 pt-2 border-t border-slate-100',
+                            children: [
+                                hiddenFloors.length > 0
+                                    ? jsxs('div', {
+                                        className: 'flex items-center justify-end gap-2 text-xs',
+                                        children: [
+                                            jsx('button', {
+                                                type: 'button',
+                                                disabled: saving,
+                                                onClick: () => update({ setUnhiddenFloors: hiddenFloors.map(h => h.floor) }),
+                                                className: 'px-2.5 py-1 rounded-lg bg-teal-50 text-teal-700 font-medium',
+                                                children: '小手机全部取消隐藏',
+                                            }),
+                                            jsx('button', {
+                                                type: 'button',
+                                                disabled: saving,
+                                                onClick: () => update({ setUnhiddenFloors: [] }),
+                                                className: 'px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 font-medium',
+                                                children: '全部恢复隐藏',
+                                            }),
+                                        ],
+                                    })
+                                    : null,
+                                hiddenFloors.length === 0
+                                    ? jsx('div', { className: 'text-xs text-slate-400 py-2 text-center', children: '当前存档没有隐藏的楼层。' })
+                                    : hiddenFloors.map(h => jsxs('div', {
+                                        className: `rounded-xl border p-3 space-y-1.5 ${
+                                            h.unhiddenInPhone ? 'border-teal-300/70 bg-teal-50/40' : 'border-slate-100 bg-white/80'
+                                        }`,
+                                        children: [
+                                            jsxs('div', {
+                                                className: 'flex items-center justify-between gap-2',
+                                                children: [
+                                                    jsxs('div', {
+                                                        className: 'flex items-center gap-1.5 min-w-0',
+                                                        children: [
+                                                            jsx('span', { className: 'text-xs font-semibold text-slate-700 shrink-0', children: `#${h.floor} 楼` }),
+                                                            jsx('span', { className: 'text-xs text-slate-500 truncate', children: h.name }),
+                                                        ],
+                                                    }),
+                                                    jsxs('label', {
+                                                        className: 'flex items-center gap-1.5 text-[11px] shrink-0 cursor-pointer',
+                                                        children: [
+                                                            jsx('span', {
+                                                                className: h.unhiddenInPhone ? 'text-teal-700 font-medium' : 'text-slate-500',
+                                                                children: h.unhiddenInPhone ? '小手机已取消隐藏' : '小手机内取消隐藏',
+                                                            }),
+                                                            jsx('input', {
+                                                                type: 'checkbox',
+                                                                checked: Boolean(h.unhiddenInPhone),
+                                                                disabled: saving,
+                                                                onChange: e => update({ toggleUnhiddenFloor: { floor: h.floor, unhide: e.target.checked } }),
+                                                                className: 'w-4 h-4 accent-teal-600',
+                                                            }),
+                                                        ],
+                                                    }),
+                                                ],
+                                            }),
+                                            jsx('div', {
+                                                className: 'text-xs text-slate-500 leading-relaxed break-words',
+                                                children: h.preview || '（空白楼层）',
+                                            }),
+                                        ],
+                                    }, h.floor)),
+                            ],
+                        })
+                        : null,
                 ],
             }),
 
