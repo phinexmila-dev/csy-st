@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport"
+    content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0, viewport-fit=cover, interactive-widget=resizes-content" />
+  <title>Csy-OS</title>
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' blob: 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https:; img-src 'self' data: blob: https: http:; font-src 'self' data: https:; media-src 'self' data: blob: https: http:; connect-src 'self' https: http: data: blob:; worker-src 'self' blob:; frame-src 'self' blob: data:; object-src 'none'; form-action 'none'; base-uri 'none'">
+
+  <!-- PWA Settings -->
+  <link rel="manifest" href="./manifest.json" />
+  <meta name="theme-color" content="#020306" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#0f1115" media="(prefers-color-scheme: dark)" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Csy-OS" />
+  <meta name="application-name" content="Csy-OS" />
+
+  <!-- Updated Icons -->
+  <link rel="icon" type="image/webp" href="./icons/icon-96.webp" />
+  <link rel="apple-touch-icon" href="./icons/icon-192.webp" />
+
+  <!-- Preconnect: 提前建立到外部域名的 TCP/TLS 连接 -->
+  <link rel="preconnect" href="https://fonts.loli.net" />
+  <link rel="preconnect" href="https://gstatic.loli.net" crossorigin />
+  <link rel="preconnect" href="https://sharkpan.xyz" crossorigin />
+  <link rel="preconnect" href="https://i.postimg.cc" crossorigin />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin />
+
+  <!-- Preload launch screen artwork and its small Chinese font subset -->
+  <link rel="preload" as="image" href="./images/yujicaijian-splash-bg.png" />
+  <link rel="preload" as="font" type="font/woff2" href="./fonts/yujicaijian-splash-poem.woff2" crossorigin />
+
+  <!-- Google Fonts -->
+  <link href="https://fonts.googleapis.com/css2?family=Pinyon+Script&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Playfair+Display:wght@600;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.loli.net/css2?family=Archivo:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Quicksand:wght@300;400;500;600&display=swap" rel="stylesheet">
+  <link href="https://fonts.loli.net/css2?family=Noto+Serif+SC:wght@300;400;500;700&family=Space+Mono:wght@400&family=Ma+Shan+Zheng&display=swap" rel="stylesheet">
+  <link href="https://fonts.loli.net/css2?family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:ital@1&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+
+  <!-- Launch Screen Styles (inline for instant render) -->
+  <style>
+    @font-face {
+      font-family: 'Yujicaijian Splash Poem';
+      src: url('./fonts/yujicaijian-splash-poem.woff2') format('woff2');
+      font-style: normal;
+      font-weight: 400;
+      font-display: swap;
+    }
+
+    #launch-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 99999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      background: #f4f4f1 url('./images/yujicaijian-splash-bg.png') 50% center / cover no-repeat;
+      transition: opacity 0.42s ease;
+    }
+
+    #launch-screen.fade-out {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .launch-shade {
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(72% 52% at 49% 34%, rgba(255, 255, 255, 0.14), transparent 70%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.04), transparent 56%, rgba(70, 75, 72, 0.08));
+    }
+
+    .launch-verse {
+      position: absolute;
+      top: max(12.5%, calc(env(safe-area-inset-top, 0px) + 54px));
+      left: 54%;
+      display: flex;
+      flex-direction: row-reverse;
+      align-items: flex-start;
+      justify-content: center;
+      gap: clamp(14px, 4.2vw, 24px);
+      width: min(82vw, 390px);
+      color: rgba(58, 60, 58, 0.86);
+      font-family: 'Yujicaijian Splash Poem', 'Ma Shan Zheng', 'STKaiti', 'KaiTi', serif;
+      font-size: clamp(27px, 7vw, 39px);
+      font-weight: 400;
+      line-height: 1;
+      transform: translateX(-50%);
+      text-shadow:
+        0 1px 0 rgba(255, 255, 255, 0.62),
+        0 3px 10px rgba(44, 49, 47, 0.12);
+    }
+
+    .launch-verse-line {
+      display: block;
+      writing-mode: vertical-rl;
+      text-orientation: upright;
+      white-space: nowrap;
+      letter-spacing: 0.16em;
+      opacity: 0;
+      filter: blur(1.6px);
+      clip-path: inset(0 0 100% 0);
+      transform: translate3d(0, 8px, 0);
+    }
+
+    .launch-verse-line--first {
+      font-size: 1.06em;
+      animation: launch-verse-in 0.92s cubic-bezier(0.22, 0.76, 0.28, 1) 0.16s forwards;
+    }
+
+    .launch-verse-line--second {
+      margin-top: clamp(86px, 12svh, 118px);
+      font-size: 0.98em;
+      animation: launch-verse-in 0.88s cubic-bezier(0.22, 0.76, 0.28, 1) 0.52s forwards;
+    }
+
+    .launch-verse-line--author,
+    .launch-verse-line--source {
+      color: rgba(67, 69, 67, 0.68);
+      font-size: 0.46em;
+      letter-spacing: 0.12em;
+      text-shadow: 0 1px 8px rgba(255, 255, 255, 0.5);
+    }
+
+    .launch-verse-line--author {
+      margin-top: clamp(286px, 38svh, 336px);
+      animation: launch-verse-in 0.88s cubic-bezier(0.22, 0.76, 0.28, 1) 0.82s forwards;
+    }
+
+    .launch-verse-line--source {
+      margin-top: clamp(316px, 42svh, 372px);
+      animation: launch-verse-in 0.8s cubic-bezier(0.22, 0.76, 0.28, 1) 1s forwards;
+    }
+
+    @media (max-width: 430px) {
+      .launch-verse {
+        left: 55%;
+        width: min(86vw, 340px);
+      }
+    }
+
+    @media (max-height: 700px) {
+      .launch-verse {
+        top: max(10%, calc(env(safe-area-inset-top, 0px) + 38px));
+        font-size: clamp(24px, 6.5vw, 33px);
+      }
+
+      .launch-verse-line--author {
+        margin-top: clamp(214px, 36svh, 250px);
+      }
+
+      .launch-verse-line--source {
+        margin-top: clamp(244px, 41svh, 282px);
+      }
+
+      .launch-verse-line--second {
+        margin-top: clamp(70px, 12svh, 92px);
+      }
+    }
+
+    /* Keyframes */
+    @keyframes launch-verse-in {
+      from {
+        opacity: 0;
+        filter: blur(1.6px);
+        clip-path: inset(0 0 100% 0);
+        transform: translate3d(0, 8px, 0);
+      }
+
+      to {
+        opacity: 1;
+        filter: blur(0);
+        clip-path: inset(0);
+        transform: translate3d(0, 0, 0);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #launch-screen,
+      #launch-screen.fade-out {
+        transition: none;
+        transform: none;
+      }
+
+      .launch-verse-line {
+        animation: none !important;
+        opacity: 1;
+        filter: none;
+        clip-path: none;
+        transform: none;
+      }
+    }
+  </style>
+  <script type="module" src="../src/originalBoot.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-CMxvf4Kt.js">
+  <link rel="modulepreload" crossorigin href="./assets/vendor-pdf-Be_6UU5k.js">
+</head>
+
+<body>
+  <div id="root">
+    <!-- 启动画面：React 挂载后自动被替换 -->
+    <div id="launch-screen" role="status" aria-label="欲寄彩笺兼尺素，山长水阔知何处。北宋·晏殊《蝶恋花·槛菊愁烟兰泣露》">
+      <div class="launch-shade" aria-hidden="true"></div>
+      <div class="launch-verse" aria-hidden="true">
+        <span class="launch-verse-line launch-verse-line--first">欲寄彩笺兼尺素</span>
+        <span class="launch-verse-line launch-verse-line--second">山长水阔知何处</span>
+        <span class="launch-verse-line launch-verse-line--author">北宋·晏殊</span>
+        <span class="launch-verse-line launch-verse-line--source">《蝶恋花·槛菊愁烟兰泣露》</span>
+      </div>
+    </div>
+  </div>
+
+</body>
+
+</html>

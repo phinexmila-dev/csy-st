@@ -1,0 +1,4 @@
+import{c as e}from"./creatorBackstage-Or3BzT07.js";function t(e,t){let n=e.trim();return!t||n.length<=t?n:`${n.slice(0,Math.max(0,t-1)).trim()}…`}function n(e,n,r){return(typeof n==`number`?e.slice(0,Math.max(0,n)):e).filter(e=>typeof e.content==`string`&&e.content.trim().length>0).map(e=>`- ${[e.category,e.title].filter(Boolean).join(` / `)||`设定`}：${t(e.content,r)}`).join(`
+`)}function r(t,r={}){let{characterWorldbooks:i,userWorldbooks:a}=e(t,r.activation,r.mode),o=n(i,r.maxItemsPerSide,r.maxContentChars),s=n(a,r.maxItemsPerSide,r.maxContentChars),c=r.userName?.trim()||`User`;return[o?`### Char 世界书\n${o}`:``,s?`### ${c} 的补充设定（User 世界书）\n以下内容描述互动对象 ${c}，不是角色身份。\n${s}`:``].filter(Boolean).join(`
+
+`)}export{r as t};

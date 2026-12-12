@@ -1,0 +1,1 @@
+var e=3e3,t=12e4,n=6e4,r=5e3;function i(r){return typeof r!=`number`||!Number.isFinite(r)?n:Math.max(e,Math.min(t,Math.floor(r)))}export{t as n,i as r,r as t};

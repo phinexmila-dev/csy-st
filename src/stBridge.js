@@ -449,6 +449,7 @@ export function getRecentSTFloors(limit = 6, options = {}) {
         includePrivate = false,
         includeOmitted = false,
         applyRegex = true,
+        strictVisible = false,
         stModules = null,
         role = 'all',
         minFloor = 0,
@@ -517,6 +518,11 @@ export function getRecentSTFloors(limit = 6, options = {}) {
             const depth = totalVisible - 1 - idx;
             const placement = item.isUser ? (regexPlacement.USER_INPUT ?? 1) : (regexPlacement.AI_OUTPUT ?? 2);
             try {
+                if(strictVisible){
+                    // Apply display-only cuts too, then prompt-only cuts to the *remaining* text.
+                    text=regexFn(text,placement,{characterOverride:item.isUser?undefined:item.name,isMarkdown:true,isPrompt:false,depth});
+                    if(typeof text!=='string'||!text.trim())continue;
+                }
                 const processed = regexFn(text, placement, {
                     characterOverride: item.isUser ? undefined : item.name,
                     isPrompt: true,
@@ -524,10 +530,16 @@ export function getRecentSTFloors(limit = 6, options = {}) {
                 });
                 if (typeof processed === 'string') {
                     text = processed.trim();
-                }
+                } else if(strictVisible)continue;
             } catch {
-                // Keep raw text if a user regex throws
+                if(strictVisible)continue; // never fall back to a floor whose visibility could not be verified
             }
+        } else if(strictVisible&&isSTBrowserRuntime()&&!regexFn){
+            // A broken/absent engine must not inadvertently disclose raw stored chat.
+            const el=document.querySelector(`#chat .mes[mesid="${item.floor}"] .mes_text`);if(!el||!el.getClientRects().length)continue;
+            // The screen cannot prove that a prompt-only rule didn't cut additional content.
+            if(!(ctx.extensionSettings?.disabledExtensions||[]).includes('regex'))continue;
+            text=el.innerText||'';
         }
 
         if (!text) continue;

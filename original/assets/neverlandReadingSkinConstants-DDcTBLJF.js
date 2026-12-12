@@ -1,0 +1,1 @@
+var e=`neverland_reading_skin_v1::`,t=`neverland_reading_skin_asset_v1::`;export{e as n,t};

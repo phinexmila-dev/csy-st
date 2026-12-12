@@ -1,0 +1,1 @@
+import{t as e}from"./jsx-runtime-DDrWIXeu.js";import{t}from"./AiSimulationApp-D5G0x4Uh.js";var n=e(),r=()=>(0,n.jsx)(t,{kind:`claude`});export{r as default};

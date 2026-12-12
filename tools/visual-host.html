@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Visual QA — synthetic Tavern host</title>
+<link rel="stylesheet" href="/scripts/extensions/third-party/csy-st/style.css"><style>html,body{height:100%;margin:0}body{background:#303745;color:white;font:16px sans-serif}#host-label{padding:2rem}</style></head>
+<body><div id="host-label">Synthetic test host — no SillyTavern profile / no provider</div><div id="extensionsMenu"></div><div id="chat"></div>
+<script>
+// The local runner fills only these fixed synthetic values. No real Tavern, profile, or API.
+const qa = __CSY_VISUAL_FIXTURE__;
+const c = {name:qa.name,avatar:'qa-visual.svg',chat:'visual-qa-thread',description:qa.description,data:{name:qa.name,description:qa.description,extensions:{}}};
+const ctx = {characterId:0,characters:[c],groupId:null,groups:[],name1:'User',name2:c.name,userAvatar:'',chatId:c.chat,chat:[],chatMetadata:{},extensionSettings:{},powerUserSettings:{},
+    getCurrentChatId:()=>c.chat, getCurrentUserHandle:()=>'visual-qa-account', getThumbnailUrl:(type,file)=>type==='avatar'&&file===c.avatar?qa.avatar:'',
+    eventSource:{on(){},once(){},off(){},removeListener(){}},eventTypes:{},loadWorldInfo:async()=>({entries:{}})};
+for (const key of ['generate','sendGenerationRequest','saveChat','saveWorldInfo']) ctx[key]=()=>{ throw new Error('Visual QA never generates or writes Tavern data'); };
+window.SillyTavern={getContext:()=>ctx};
+</script>
+<script type="module" src="/scripts/extensions/third-party/csy-st/index.js"></script></body></html>
