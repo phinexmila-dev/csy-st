@@ -1,6 +1,7 @@
 import {scopeNames} from './originalStorage.js';
 import {hostData} from './originalHostBridge.js';
-const entry=new URL('../original/index.html',import.meta.url).href;
+const entryUrl=new URL('../original/index.html?v=4',import.meta.url);
+const entry=entryUrl.href;
 const butterfly=new URL('../original/assets/chuanjian/home-entry-butterfly.png',import.meta.url);
 export class OriginalPhoneUI {
  constructor(controller,{account,isAccountCurrent=()=>true}){this.c=controller;this.account=account;this.accountOK=isAccountCurrent;this.seq=0;this.isOpen=false;this.mode='fullscreen';}
@@ -140,7 +141,7 @@ export class OriginalPhoneUI {
    const root=this.root=document.createElement('div');root.id='csy-st-original';root.setAttribute('role','dialog');root.setAttribute('aria-label','CSY 小手机');
    const shell=this.shell=document.createElement('div');shell.id='csy-st-original-shell';
    const frame=this.frame=document.createElement('iframe');frame.title='CSY-OS';frame.id='csy-st-original-frame';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-downloads allow-modals');frame.referrerPolicy='no-referrer';frame.allow='autoplay';
-   const abort=this.abort=new AbortController();const alive=()=>{try{return this.accountOK()&&this.seq===seq&&this.isOpen&&frame.isConnected&&frame.contentWindow.location.href===entry&&this.c.assertScope(key)===key;}catch{return false;}};
+   const abort=this.abort=new AbortController();const alive=()=>{try{const loc=frame.contentWindow.location;return this.accountOK()&&this.seq===seq&&this.isOpen&&frame.isConnected&&loc.origin===entryUrl.origin&&loc.pathname===entryUrl.pathname&&this.c.assertScope(key)===key;}catch{return false;}};
    const guard=()=>{if(!alive())throw new DOMException('酒馆会话已切换','AbortError');};
    frame.__csyStEnvironment=Object.freeze({names,alive,signal:abort.signal,...hostData(key,guard),close:()=>{if(alive())this.close();}});
    root.addEventListener('click',e=>{if(this.menu&&!this.menu.hidden&&!this.menu.contains(e.target)&&e.target!==this.innerOrb){this.setMenuOpen(false);return;}if(e.target===root&&this.mode==='fullscreen')this.close();});

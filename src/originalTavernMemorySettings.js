@@ -5,30 +5,79 @@ import { t as jsxMod } from '../original/assets/jsx-runtime-DDrWIXeu.js';
 const React = toEsm(reactMod(), 1);
 const { jsx, jsxs } = toEsm(jsxMod(), 1);
 
+function resolveBridge() {
+    const direct = globalThis.__csyStMemorySettings;
+    if (direct && typeof direct.get === 'function' && typeof direct.save === 'function') {
+        return direct;
+    }
+    try {
+        const env = globalThis.window?.frameElement?.__csyStEnvironment;
+        if (env && typeof env.getMemorySettings === 'function' && typeof env.saveMemorySettings === 'function') {
+            return {
+                get: env.getMemorySettings,
+                save: env.saveMemorySettings,
+                label: () => env.memoryLabel?.() || '柏宝书',
+            };
+        }
+    } catch {
+        // ignore cross-frame access errors
+    }
+    return null;
+}
+
+function withTimeout(promise, ms, label) {
+    let timer;
+    return Promise.race([
+        promise,
+        new Promise((_, reject) => {
+            timer = setTimeout(() => reject(new Error(label)), ms);
+        }),
+    ]).finally(() => clearTimeout(timer));
+}
+
 export default function TavernMemorySettings() {
-    const api = globalThis.__csyStMemorySettings;
     const [data, setData] = React.useState(null);
     const [saving, setSaving] = React.useState(false);
     const [notice, setNotice] = React.useState('');
+    const [errorText, setErrorText] = React.useState('');
 
-    React.useEffect(() => {
+    const load = React.useCallback(() => {
         let active = true;
-        if (!api?.get) return undefined;
-        api.get().then(res => {
-            if (active) setData(res);
-        }).catch(err => {
-            if (active) setNotice(err?.message || '读取酒馆联动状态失败');
-        });
+        setErrorText('');
+        setNotice('');
+        const api = resolveBridge();
+        if (!api) {
+            setErrorText('检测到浏览器缓存了旧版扩展脚本，请彻底刷新酒馆页面后再重新打开小手机。');
+            return () => { active = false; };
+        }
+        withTimeout(Promise.resolve().then(() => api.get()), 4000, '读取酒馆联动状态超时，请返回重试或刷新酒馆页面。')
+            .then(res => {
+                if (!active) return;
+                if (!res || typeof res !== 'object') {
+                    setErrorText('酒馆联动返回为空，请刷新酒馆页面后重试。');
+                    return;
+                }
+                setData(res);
+            })
+            .catch(err => {
+                if (active) setErrorText(err?.message || '读取酒馆联动状态失败');
+            });
         return () => { active = false; };
     }, []);
 
+    React.useEffect(() => load(), [load]);
+
     const update = async patch => {
-        if (!api?.save) return;
+        const api = resolveBridge();
+        if (!api) {
+            setNotice('联动桥接未就绪，请刷新酒馆页面后重试');
+            return;
+        }
         setSaving(true);
         setNotice('');
         try {
-            const next = await api.save(patch);
-            setData(next);
+            const next = await withTimeout(Promise.resolve().then(() => api.save(patch)), 4000, '保存超时，请重试');
+            if (next && typeof next === 'object') setData(next);
             setNotice('已保存');
         } catch (err) {
             setNotice(err?.message || '保存失败');
@@ -38,9 +87,19 @@ export default function TavernMemorySettings() {
     };
 
     if (!data) {
-        return jsx('div', {
-            className: 'bg-white/70 backdrop-blur-sm rounded-2xl p-5 text-center text-sm text-slate-500 border border-white/50',
-            children: notice || '正在读取酒馆联动状态…',
+        return jsxs('div', {
+            className: 'bg-white/70 backdrop-blur-sm rounded-2xl p-5 text-center text-sm text-slate-500 border border-white/50 space-y-3',
+            children: [
+                jsx('div', { children: errorText || '正在读取酒馆联动状态…' }),
+                errorText
+                    ? jsx('button', {
+                        type: 'button',
+                        onClick: () => load(),
+                        className: 'px-4 py-1.5 rounded-xl bg-teal-600 text-white text-xs font-medium active:scale-95 transition-transform',
+                        children: '重新检测',
+                    })
+                    : null,
+            ],
         });
     }
 
@@ -104,7 +163,6 @@ export default function TavernMemorySettings() {
     return jsxs('div', {
         className: 'space-y-4',
         children: [
-            // Live Status Card
             jsxs('div', {
                 className: 'bg-white/70 backdrop-blur-sm rounded-2xl p-4 shadow-sm border border-white/60 space-y-1.5',
                 children: [
@@ -119,7 +177,6 @@ export default function TavernMemorySettings() {
                 ],
             }),
 
-            // Source selector (Two-way choice)
             jsxs('div', {
                 className: 'space-y-2',
                 children: [
@@ -137,7 +194,6 @@ export default function TavernMemorySettings() {
                 ],
             }),
 
-            // Floor count & toggles
             jsxs('div', {
                 className: 'bg-white/70 backdrop-blur-sm rounded-2xl px-4 py-3 shadow-sm border border-white/60 divide-y divide-slate-100',
                 children: [
