@@ -47,14 +47,14 @@ export class OriginalPhoneUI {
    const vw=Math.max(320,Number(window.innerWidth)||390);
    const vh=Math.max(480,Number(window.innerHeight)||844);
    const isMobile=vw<=620;
-   // Strictly lock mini-window aspect ratio to 1:1.58 (width : height)
-   const ASPECT=1.58;
-   const baseW=isMobile?Math.min(390,Math.max(360,Math.round(vw))):390;
+   // Strictly lock mini-window aspect ratio to 1:1.78 (width : height)
+   const ASPECT=1.78;
+   const baseW=390;
    const baseH=Math.round(baseW*ASPECT);
    const maxW=isMobile?Math.round(vw*0.86):Math.min(368,Math.round(vw*0.44));
-   const maxH=isMobile?Math.round(vh*0.66):Math.min(620,Math.round(vh*0.74));
+   const maxH=isMobile?Math.round(vh*0.74):Math.min(680,Math.round(vh*0.80));
    const rawScale=Math.min(maxW/baseW,maxH/baseH,isMobile?0.88:0.92);
-   const scale=Math.max(0.58,Math.min(0.92,rawScale));
+   const scale=Math.max(0.55,Math.min(0.92,rawScale));
    const w=Math.round(baseW*scale);
    const h=Math.round(w*ASPECT);
    this.shell.style.setProperty('--csy-mini-base-w',baseW+'px');
@@ -66,7 +66,7 @@ export class OriginalPhoneUI {
      if(isMobile){
        this.shell.style.left=Math.max(8,Math.round((vw-w)/2))+'px';
        this.shell.style.right='auto';
-       this.shell.style.top=Math.max(24,Math.round((vh-h)*0.24))+'px';
+       this.shell.style.top=Math.max(24,Math.round((vh-h)*0.26))+'px';
      }else{
        this.shell.style.left='';
        this.shell.style.right='16px';

@@ -11,8 +11,8 @@
 #csy-st-original-shell { position:relative; display:flex; flex-direction:column; width:min(100vw,430px); width:min(100dvw,430px); height:min(100vh,932px); height:min(100dvh,932px); box-sizing:border-box; overflow:hidden; background:#fdf9fb; }
 @media(max-width:620px){#csy-st-original.is-fullscreen #csy-st-original-shell{width:100vw;width:100dvw;height:100vh;height:100dvh;}}
 
-/* In mini-window mode, strictly lock aspect ratio to 1:1.58 and scale proportionally */
-#csy-st-original.is-mini #csy-st-original-shell { position:fixed; pointer-events:auto; right:max(12px,env(safe-area-inset-right)); top:max(36px,env(safe-area-inset-top)); width:320px; height:506px; border-radius:26px; box-shadow:0 22px 54px rgb(15 23 42 / .42), 0 0 0 1.5px rgb(255 255 255 / .56); }
+/* In mini-window mode, strictly lock aspect ratio to 1:1.78 and scale proportionally */
+#csy-st-original.is-mini #csy-st-original-shell { position:fixed; pointer-events:auto; right:max(12px,env(safe-area-inset-right)); top:max(36px,env(safe-area-inset-top)); width:320px; height:570px; border-radius:26px; box-shadow:0 22px 54px rgb(15 23 42 / .42), 0 0 0 1.5px rgb(255 255 255 / .56); }
 
 #csy-st-mini-drag { display:none; position:absolute; top:0; left:0; right:0; height:24px; z-index:25; align-items:flex-start; justify-content:center; padding-top:5px; box-sizing:border-box; cursor:grab; touch-action:none; user-select:none; background:transparent; }
 #csy-st-mini-drag:active { cursor:grabbing; }
