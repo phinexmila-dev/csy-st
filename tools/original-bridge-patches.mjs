@@ -26,16 +26,26 @@ export function patchBridge(file,s){
  if(file==='assets/JournalApp-CzH1hMV9.js')s=once(s,'messages:[{role:`system`,content:e},{role:`user`,content:`Users Diary:', 'messages:[{role:`system`,content:e+globalThis.__csyStTag},{role:`user`,content:`Users Diary:');
  if(file==='assets/lucidDreamRuntime-CVyFNOju.js')s=once(s,'messages:[{role:`system`,content:me(e)},{role:`user`,content:pe(e)}]', 'messages:globalThis.__csyStMark([{role:`system`,content:me(e)},{role:`user`,content:pe(e)}])');
  if(file==='assets/CheckPhone-DYt4ODJ5.js')s=once(s,'return[{role:`system`,content:p},...g,{role:`user`,content:ee}]','return globalThis.__csyStMark([{role:`system`,content:p},...g,{role:`user`,content:ee}])');
- if(file==='assets/appBootstrap-IN6zlO-3.js')s=once(s,'history.pushState({sullyos:!0},``),e=!1}):e=!1','history.pushState({sullyos:!0},``),e=!1}):(e=!1,globalThis.__csyStExit())');
+ if(file==='assets/appBootstrap-IN6zlO-3.js'){
+    s=once(s,'history.pushState({sullyos:!0},``),e=!1}):e=!1','history.pushState({sullyos:!0},``),e=!1}):(e=!1,globalThis.__csyStExit())');
+    s=once(
+        s,
+        'Si=[{title:`Together`,layout:`collage`,supportsDesktopDecorations:!1,appIds:[c.Theater,c.Trajectory,c.Date,c.Game,c.NianNian,c.LoveShow,c.QuickTransmigration]},{title:`Our Story`,layout:`grid`,supportsDesktopDecorations:!0,appIds:[c.CheckPhone,c.ResidentMode,c.Room,c.Social,c.EchoRecord,c.Gallery,c.LucidDream,c.XhsFreeRoam,c.XhsStock]},{title:`Daily Life`,layout:`grid`,supportsDesktopDecorations:!1,appIds:[c.Journal,c.CollectionHall,c.Novel,c.HalfSugar,c.Accounting,c.Study,c.Bank,c.Schedule,c.BusRealtime,c.ExpressTracking,c.HotSearch,c.ChatGPT,c.Claude,c.Music,c.Zhaixinglou,c.SpecialMoments]}',
+        'Si=[{title:`Together`,layout:`collage`,supportsDesktopDecorations:!1,appIds:[c.Trajectory,c.Game,c.NianNian,c.LoveShow,c.QuickTransmigration]},{title:`Our Story`,layout:`grid`,supportsDesktopDecorations:!0,appIds:[c.CheckPhone,c.ResidentMode,c.Room,c.Social,c.EchoRecord,c.Gallery,c.LucidDream]},{title:`Daily Life`,layout:`grid`,supportsDesktopDecorations:!1,appIds:[c.Journal,c.CollectionHall,c.Novel,c.HalfSugar,c.Accounting,c.Study,c.Bank,c.Schedule,c.Music,c.Zhaixinglou,c.SpecialMoments]}'
+    );
+ }
  if(file==='assets/Settings-C__XEdH9.js'){
     s=once(
         s,
         'title:`副 API 配置`,desc:`小狐助手 / 心声 / 记忆提取`},{id:`realtime`',
         'title:`副 API 配置`,desc:`小狐助手 / 心声 / 记忆提取`},{id:`tavern_memory`,iconBg:`bg-teal-100/50 text-teal-600`,icon:(0,S.jsx)(`svg`,{xmlns:`http://www.w3.org/2000/svg`,fill:`none`,viewBox:`0 0 24 24`,strokeWidth:1.5,stroke:`currentColor`,className:`w-4 h-4`,children:(0,S.jsx)(`path`,{strokeLinecap:`round`,strokeLinejoin:`round`,d:`M12 6.042A8.967 8.967 0 0 0 6 3.75c-1.052 0-2.062.18-3 .512v14.25A8.987 8.987 0 0 1 6 18c2.305 0 4.408.867 6 2.292m0-14.25a8.966 8.966 0 0 1 6-2.292c1.052 0 2.062.18 3 .512v14.25A8.987 8.987 0 0 0 18 18a8.967 8.967 0 0 0-6 2.292m0-14.25v14.25`})}),title:`酒馆记忆设置`,desc:`柏宝书 / 酒馆楼层二选一`},{id:`realtime`'
     );
+    s=once(s,'{id:`native`,iconBg:`bg-cyan-100/60 text-cyan-700`,icon:(0,S.jsx)(p,{className:`h-4 w-4`,weight:`duotone`,"aria-hidden":`true`}),title:`原生能力中心`,desc:`权限 · 服务 · 事件队列 · 系统角色`},','');
     s=once(s,'J={api:t.api,tts:t.tts,','J={api:t.api,tavern_memory:globalThis.__csyStMemorySettings?.label?.()||`柏宝书`,tts:t.tts,');
     s=once(s,',realtime:b.lazy(()=>t(()=>import(`./realtime-S0TgWa2P.js`',',tavern_memory:b.lazy(()=>import(`../../src/originalTavernMemorySettings.js?v=5`)),realtime:b.lazy(()=>t(()=>import(`./realtime-S0TgWa2P.js`');
+    s=once(s,',native:b.lazy(()=>t(()=>import(`./NativeRuntimeSettings-BQ-gf1W4.js`),__vite__mapDeps([73,1,5,74,36,29,75,76,43,32,77,78,28])))','');
     s=once(s,'subapi:`副 API 配置`,realtime:`实时感知`','subapi:`副 API 配置`,tavern_memory:`酒馆记忆设置`,realtime:`实时感知`');
+    s=once(s,',native:`原生能力中心`','');
  }
  return s;
 }
