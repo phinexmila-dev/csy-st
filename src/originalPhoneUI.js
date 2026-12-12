@@ -1,10 +1,13 @@
 import {scopeNames} from './originalStorage.js';
 import {hostData} from './originalHostBridge.js';
-const entryUrl=new URL('../original/index.html?v=10',import.meta.url);
+const entryUrl=new URL('../original/index.html?v=11',import.meta.url);
 const entry=entryUrl.href;
 const butterfly=new URL('../original/assets/chuanjian/home-entry-butterfly.png',import.meta.url);
+const MINI_ASPECT=1.85;
+const MINI_BASE_W=390;
+const MINI_BASE_H=Math.round(MINI_BASE_W*MINI_ASPECT); // 722
 export class OriginalPhoneUI {
- constructor(controller,{account,isAccountCurrent=()=>true}){this.c=controller;this.account=account;this.accountOK=isAccountCurrent;this.seq=0;this.isOpen=false;this.mode='fullscreen';this.miniDragged=false;}
+ constructor(controller,{account,isAccountCurrent=()=>true}){this.c=controller;this.account=account;this.accountOK=isAccountCurrent;this.seq=0;this.isOpen=false;this.mode='fullscreen';this.miniDragged=false;this.userMiniW=null;}
  mount(){
    const orb=this.orb=document.createElement('button');orb.id='csy-st-orb';orb.type='button';orb.title='打开 CSY 小手机';orb.setAttribute('aria-label',orb.title);const img=document.createElement('img');img.src=butterfly.href;img.alt='';img.draggable=false;orb.append(img);document.body.append(orb);
    let start=null,dragged=false;orb.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;const r=orb.getBoundingClientRect();start={x:e.clientX,y:e.clientY,left:r.left,top:r.top};dragged=false;orb.setPointerCapture?.(e.pointerId);});
@@ -47,19 +50,27 @@ export class OriginalPhoneUI {
    const vw=Math.max(320,Number(window.innerWidth)||390);
    const vh=Math.max(480,Number(window.innerHeight)||844);
    const isMobile=vw<=620;
-   // Strictly lock mini-window aspect ratio to 1:1.85 (width : height)
-   const ASPECT=1.85;
-   const baseW=390;
-   const baseH=Math.round(baseW*ASPECT); // 722
-   const maxW=isMobile?Math.round(vw*0.86):Math.min(368,Math.round(vw*0.44));
-   const maxH=isMobile?Math.round(vh*0.76):Math.min(700,Math.round(vh*0.82));
-   const rawScale=Math.min(maxW/baseW,maxH/baseH,isMobile?0.88:0.92);
-   const scale=Math.max(0.55,Math.min(0.92,rawScale));
-   const w=Math.round(baseW*scale);
-   const h=Math.round(w*ASPECT);
-   this.shell.style.setProperty('--csy-mini-base-w',baseW+'px');
-   this.shell.style.setProperty('--csy-mini-base-h',baseH+'px');
-   this.shell.style.setProperty('--csy-mini-scale',(w/baseW).toFixed(4));
+   const minW=isMobile?220:240;
+   const maxW=isMobile?Math.round(vw*0.92):Math.min(430,Math.round(vw*0.58));
+   const maxH=isMobile?Math.round(vh*0.84):Math.min(760,Math.round(vh*0.86));
+   const maxWByHeight=Math.round(maxH/MINI_ASPECT);
+   const boundMaxW=Math.max(minW,Math.min(maxW,maxWByHeight));
+
+   let targetW;
+   if(this.userMiniW){
+     targetW=Math.max(minW,Math.min(boundMaxW,this.userMiniW));
+   }else{
+     const autoMaxW=isMobile?Math.round(vw*0.86):Math.min(368,Math.round(vw*0.44));
+     const autoMaxH=isMobile?Math.round(vh*0.76):Math.min(700,Math.round(vh*0.82));
+     const rawScale=Math.min(autoMaxW/MINI_BASE_W,autoMaxH/MINI_BASE_H,isMobile?0.88:0.92);
+     const scale=Math.max(0.55,Math.min(0.92,rawScale));
+     targetW=Math.round(MINI_BASE_W*scale);
+   }
+   const w=targetW;
+   const h=Math.round(w*MINI_ASPECT);
+   this.shell.style.setProperty('--csy-mini-base-w',MINI_BASE_W+'px');
+   this.shell.style.setProperty('--csy-mini-base-h',MINI_BASE_H+'px');
+   this.shell.style.setProperty('--csy-mini-scale',(w/MINI_BASE_W).toFixed(4));
    this.shell.style.width=w+'px';
    this.shell.style.height=h+'px';
    if(!this.miniDragged){
@@ -124,6 +135,39 @@ export class OriginalPhoneUI {
    });
    for(const evt of ['pointerup','pointercancel'])dragBar.addEventListener(evt,()=>{winStart=null;});
 
+   const resizeHandle=document.createElement('div');
+   resizeHandle.id='csy-st-mini-resize';
+   resizeHandle.title='按住拖拽等比缩放小窗';
+   resizeHandle.setAttribute('aria-label','按住拖拽等比缩放小窗');
+   resizeHandle.innerHTML='<span class="csy-st-mini-resize-corner"></span>';
+   let resizeStart=null;
+   resizeHandle.addEventListener('pointerdown',e=>{
+     if(this.mode!=='mini'||!e.isPrimary||e.button!==0)return;
+     e.stopPropagation();
+     const r=shell.getBoundingClientRect();
+     resizeStart={x:e.clientX,y:e.clientY,w:r.width,h:r.height,left:r.left,top:r.top};
+     resizeHandle.setPointerCapture?.(e.pointerId);
+   });
+   resizeHandle.addEventListener('pointermove',e=>{
+     if(!resizeStart)return;
+     const dx=e.clientX-resizeStart.x, dy=e.clientY-resizeStart.y;
+     const vw=Math.max(320,Number(window.innerWidth)||390);
+     const vh=Math.max(480,Number(window.innerHeight)||844);
+     const isMobile=vw<=620;
+     const minW=isMobile?220:240;
+     const maxW=isMobile?Math.round(vw*0.92):Math.min(430,Math.round(vw*0.58));
+     const maxH=isMobile?Math.round(vh*0.84):Math.min(760,Math.round(vh*0.86));
+     const dw=Math.hypot(dx,dy)*(Math.sign(dx+dy*MINI_ASPECT)||1);
+     const nextW=Math.max(minW,Math.min(maxW,Math.round(resizeStart.w+dw)));
+     const nextH=Math.round(nextW*MINI_ASPECT);
+     if(nextH>maxH)return;
+     this.userMiniW=nextW;
+     shell.style.setProperty('--csy-mini-scale',(nextW/MINI_BASE_W).toFixed(4));
+     shell.style.width=nextW+'px';
+     shell.style.height=nextH+'px';
+   });
+   for(const evt of ['pointerup','pointercancel'])resizeHandle.addEventListener(evt,()=>{resizeStart=null;});
+
    const innerOrb=this.innerOrb=document.createElement('button');
    innerOrb.id='csy-st-inner-orb';
    innerOrb.type='button';
@@ -179,7 +223,7 @@ export class OriginalPhoneUI {
      mkItem('关闭小手机回到酒馆',{role:'menuitem','data-action':'close'},()=>this.close()),
    );
 
-   shell.append(dragBar,this.frame,innerOrb,menu);
+   shell.append(dragBar,this.frame,innerOrb,menu,resizeHandle);
  }
  async open(){
    this.c.observeHost();const key=this.c.assertScope();if(!this.accountOK())throw Error('酒馆账户已切换，请刷新页面。');if(this.isOpen&&this.key===key)return;

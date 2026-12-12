@@ -263,6 +263,10 @@ test('OriginalPhoneUI inner butterfly menu switches mini/fullscreen without relo
         const ratio = miniH / miniW;
         assert.ok(miniW > 0 && miniH > 0 && Math.abs(ratio - 1.85) < 0.02, `mini window must lock 1:1.85 ratio, got 1:${ratio.toFixed(3)} (${miniW}x${miniH})`);
 
+        // Mini window has bottom-right resize handle
+        const resizeHandle = document.querySelector('#csy-st-mini-resize');
+        assert.ok(resizeHandle);
+
         // Transient empty scopeKey flicker must NOT crash-close the phone
         c.state = { ...c.state, scopeKey: '' };
         c.emit();
