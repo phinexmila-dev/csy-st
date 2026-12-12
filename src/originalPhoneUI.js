@@ -1,17 +1,22 @@
 import {scopeNames} from './originalStorage.js';
 import {hostData} from './originalHostBridge.js';
-const entryUrl=new URL('../original/index.html?v=8',import.meta.url);
+const entryUrl=new URL('../original/index.html?v=9',import.meta.url);
 const entry=entryUrl.href;
 const butterfly=new URL('../original/assets/chuanjian/home-entry-butterfly.png',import.meta.url);
-const MINI_BASE_W=390, MINI_BASE_H=844;
 export class OriginalPhoneUI {
- constructor(controller,{account,isAccountCurrent=()=>true}){this.c=controller;this.account=account;this.accountOK=isAccountCurrent;this.seq=0;this.isOpen=false;this.mode='fullscreen';}
+ constructor(controller,{account,isAccountCurrent=()=>true}){this.c=controller;this.account=account;this.accountOK=isAccountCurrent;this.seq=0;this.isOpen=false;this.mode='fullscreen';this.miniDragged=false;}
  mount(){
    const orb=this.orb=document.createElement('button');orb.id='csy-st-orb';orb.type='button';orb.title='打开 CSY 小手机';orb.setAttribute('aria-label',orb.title);const img=document.createElement('img');img.src=butterfly.href;img.alt='';img.draggable=false;orb.append(img);document.body.append(orb);
    let start=null,dragged=false;orb.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;const r=orb.getBoundingClientRect();start={x:e.clientX,y:e.clientY,left:r.left,top:r.top};dragged=false;orb.setPointerCapture?.(e.pointerId);});
    orb.addEventListener('pointermove',e=>{if(!start)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.hypot(dx,dy)<6&&!dragged)return;dragged=true;Object.assign(orb.style,{right:'auto',bottom:'auto',left:Math.min(Math.max(start.left+dx,0),Math.max(0,innerWidth-orb.offsetWidth))+'px',top:Math.min(Math.max(start.top+dy,0),Math.max(0,innerHeight-orb.offsetHeight))+'px'});});for(const evt of ['pointerup','pointercancel'])orb.addEventListener(evt,()=>{start=null;});
    orb.addEventListener('click',()=>{if(!dragged)this.open().catch(err=>this.error(err));dragged=false;});
-   this.stop=this.c.subscribe(()=>{if(this.isOpen&&(this.c.state.scopeKey!==this.key||!this.accountOK()))this.close();});
+   // Only close when SillyTavern genuinely switches to a DIFFERENT non-empty chat/character or account;
+   // ignore transient empty scopeKey flickers during ST renders, saves, or message generation.
+   this.stop=this.c.subscribe(()=>{
+     if(!this.isOpen)return;
+     const nextKey=this.c.state.scopeKey;
+     if(!this.accountOK()||(nextKey&&nextKey!==this.key))this.close();
+   });
    this.onKey=e=>{if(this.isOpen&&e.key==='Escape'){e.preventDefault();if(this.menu&&!this.menu.hidden)this.setMenuOpen(false);else this.close();}};window.addEventListener('keydown',this.onKey);
    this.onResize=()=>{if(this.isOpen&&this.mode==='mini')this.applyMiniGeometry();};window.addEventListener('resize',this.onResize);
  }
@@ -41,15 +46,33 @@ export class OriginalPhoneUI {
    if(!this.shell)return;
    const vw=Math.max(320,Number(window.innerWidth)||390);
    const vh=Math.max(480,Number(window.innerHeight)||844);
-   const maxRatioW=vw<=620?0.72:0.84;
-   const maxRatioH=vw<=620?0.68:0.78;
-   const rawScale=Math.min((vw*maxRatioW)/MINI_BASE_W,(vh*maxRatioH)/MINI_BASE_H,0.82);
-   const scale=Math.max(0.5,Math.min(0.82,rawScale));
-   const w=Math.round(MINI_BASE_W*scale);
-   const h=Math.round(MINI_BASE_H*scale);
+   const isMobile=vw<=620;
+   // Match the user's real phone proportion (balanced ~1:1.62..1.72, never skinny 2.16:1)
+   const baseW=isMobile?Math.min(390,Math.max(360,Math.round(vw))):390;
+   const targetAspect=isMobile?Math.min(1.72,Math.max(1.52,(vh/vw)*0.88)):1.76;
+   const baseH=Math.round(baseW*targetAspect);
+   const maxW=isMobile?Math.round(vw*0.86):Math.min(368,Math.round(vw*0.44));
+   const maxH=isMobile?Math.round(vh*0.72):Math.min(680,Math.round(vh*0.78));
+   const rawScale=Math.min(maxW/baseW,maxH/baseH,isMobile?0.88:0.92);
+   const scale=Math.max(0.62,Math.min(0.92,rawScale));
+   const w=Math.round(baseW*scale);
+   const h=Math.round(baseH*scale);
+   this.shell.style.setProperty('--csy-mini-base-w',baseW+'px');
+   this.shell.style.setProperty('--csy-mini-base-h',baseH+'px');
    this.shell.style.setProperty('--csy-mini-scale',scale.toFixed(4));
    this.shell.style.width=w+'px';
    this.shell.style.height=h+'px';
+   if(!this.miniDragged){
+     if(isMobile){
+       this.shell.style.left=Math.max(8,Math.round((vw-w)/2))+'px';
+       this.shell.style.right='auto';
+       this.shell.style.top=Math.max(24,Math.round((vh-h)*0.28))+'px';
+     }else{
+       this.shell.style.left='';
+       this.shell.style.right='16px';
+       this.shell.style.top='56px';
+     }
+   }
  }
  setMode(mode){
    const next=mode==='mini'?'mini':'fullscreen';
@@ -59,8 +82,11 @@ export class OriginalPhoneUI {
    this.root.classList.toggle('is-fullscreen',next==='fullscreen');
    this.root.setAttribute('aria-modal',next==='fullscreen'?'true':'false');
    if(next==='mini'){
+     this.miniDragged=false;
      this.applyMiniGeometry();
    }else{
+     this.shell.style.removeProperty('--csy-mini-base-w');
+     this.shell.style.removeProperty('--csy-mini-base-h');
      this.shell.style.removeProperty('--csy-mini-scale');
      Object.assign(this.shell.style,{width:'',height:'',left:'',top:'',right:'',bottom:''});
    }
@@ -91,6 +117,7 @@ export class OriginalPhoneUI {
    });
    dragBar.addEventListener('pointermove',e=>{
      if(!winStart)return;
+     this.miniDragged=true;
      const dx=e.clientX-winStart.x, dy=e.clientY-winStart.y;
      const maxX=Math.max(0,innerWidth-shell.offsetWidth), maxY=Math.max(0,innerHeight-shell.offsetHeight);
      Object.assign(shell.style,{right:'auto',bottom:'auto',left:Math.min(Math.max(winStart.left+dx,0),maxX)+'px',top:Math.min(Math.max(winStart.top+dy,0),maxY)+'px'});
@@ -162,13 +189,24 @@ export class OriginalPhoneUI {
    const frame=this.frame=document.createElement('iframe');frame.title='CSY-OS';frame.id='csy-st-original-frame';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-downloads allow-modals');frame.referrerPolicy='no-referrer';frame.allow='autoplay';
    const abort=this.abort=new AbortController();const alive=()=>{try{const loc=frame.contentWindow.location;return this.accountOK()&&this.seq===seq&&this.isOpen&&frame.isConnected&&loc.origin===entryUrl.origin&&loc.pathname===entryUrl.pathname&&this.c.assertScope(key)===key;}catch{return false;}};
    const guard=()=>{if(!alive())throw new DOMException('酒馆会话已切换','AbortError');};
-   frame.__csyStEnvironment=Object.freeze({names,alive,signal:abort.signal,...hostData(key,guard),close:()=>{if(alive())this.close();}});
-   root.addEventListener('click',e=>{if(this.menu&&!this.menu.hidden&&!this.menu.contains(e.target)&&e.target!==this.innerOrb){this.setMenuOpen(false);return;}if(e.target===root&&this.mode==='fullscreen')this.close();});
+   frame.__csyStEnvironment=Object.freeze({names,alive,signal:abort.signal,...hostData(key,guard),close:()=>{if(this.isOpen&&this.seq===seq)this.close();}});
+   root.addEventListener('click',e=>{
+     if(this.menu&&!this.menu.hidden&&!this.menu.contains(e.target)&&e.target!==this.innerOrb){this.setMenuOpen(false);return;}
+     if(e.target===root&&this.mode==='fullscreen'&&(Number(window.innerWidth)||0)>620)this.close();
+   });
    this.attachInnerControls(shell);
    root.append(shell);
    this.setMode(this.mode||'fullscreen');
    frame.src=entry;document.body.append(root);this.orb.hidden=true;frame.focus();
-   this.poll=setInterval(()=>{try{this.c.observeHost();if(!this.accountOK())this.close();}catch{this.close();}},750);
+   this.poll=setInterval(()=>{
+     try{
+       if(!this.isOpen)return;
+       if(!this.accountOK()){this.close();return;}
+       this.c.observeHost();
+     }catch{
+       // Ignore transient ST host errors; never crash-close the phone on a momentary glitch
+     }
+   },1200);
  }
  close(focus=true){this.seq++;this.isOpen=false;this.key='';this.abort?.abort();clearInterval(this.poll);if(this.frame)delete this.frame.__csyStEnvironment;this.root?.remove();this.frame=null;this.shell=null;this.innerOrb=null;this.menu=null;this.root=null;if(this.orb){this.orb.hidden=false;if(focus)this.orb.focus({preventScroll:true});}}
  destroy(){this.stop?.();this.close(false);this.orb?.remove();window.removeEventListener('keydown',this.onKey);window.removeEventListener('resize',this.onResize);}

@@ -13,8 +13,7 @@ async function boot(){
  const hostRoutes=new Set(['date','theater','story_phone','chatgpt','claude','gemini','bus_realtime','express_tracking','hot_search','xhs_stock','xhs_free_roam']);
  window.__csyStRoute=id=>{if(!hostRoutes.has(id))return false;env.close();return true;};
  window.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();env.close();}});
- // No custom button over the original screen. Mobile exit gesture: pull down from the status bar.
- let start=null;window.addEventListener('touchstart',e=>{const t=e.touches[0];start=t&&t.clientY<=35?[t.clientX,t.clientY]:null;},{passive:true});window.addEventListener('touchend',e=>{const t=e.changedTouches[0];if(start&&t&&t.clientY-start[1]>70&&Math.abs(t.clientX-start[0])<70)env.close();start=null;},{passive:true});
+ // Explicit close is handled via the inner floating butterfly menu or Escape key (no accidental swipe-down exit).
  const data=await env.seed();const visible=new Set([...data.cards,...data.groups].map(x=>x.id));window.__csyStVisible=x=>x.id!=='preset-sully-v2'&&(!x.id.startsWith('st:')||visible.has(x.id));if(!env.alive())return;const {n:db}=await import('../original/assets/db-B4xun7Xq.js');await syncOriginalData(db,data,localStorage);if(!env.alive())return;await import('../original/assets/index-WxTN4I5u.js');
 }
 boot().catch(e=>{const root=document.getElementById('root');if(!root)return;root.textContent='小手机未能启动：'+(e.message||'未知错误');const back=document.createElement('button');back.textContent='返回酒馆';back.onclick=()=>env?.close();root.append(back);console.error('[csy-st]',e);});

@@ -28,7 +28,8 @@ export function patchBridge(file,s){
  if(file==='assets/lucidDreamRuntime-CVyFNOju.js')s=once(s,'messages:[{role:`system`,content:me(e)},{role:`user`,content:pe(e)}]', 'messages:globalThis.__csyStMark([{role:`system`,content:me(e)},{role:`user`,content:pe(e)}])');
  if(file==='assets/CheckPhone-DYt4ODJ5.js')s=once(s,'return[{role:`system`,content:p},...g,{role:`user`,content:ee}]','return globalThis.__csyStMark([{role:`system`,content:p},...g,{role:`user`,content:ee}])');
  if(file==='assets/appBootstrap-IN6zlO-3.js'){
-    s=once(s,'history.pushState({sullyos:!0},``),e=!1}):e=!1','history.pushState({sullyos:!0},``),e=!1}):(e=!1,globalThis.__csyStExit())');
+    // Prevent accidental mobile edge-swipe back (popstate) on Launcher from closing the phone unexpectedly
+    s=once(s,'history.pushState({sullyos:!0},``),e=!1}):e=!1','history.pushState({sullyos:!0},``),e=!1}):requestAnimationFrame(()=>{history.pushState({sullyos:!0},``),e=!1})');
     s=once(
         s,
         'Si=[{title:`Together`,layout:`collage`,supportsDesktopDecorations:!1,appIds:[c.Theater,c.Trajectory,c.Date,c.Game,c.NianNian,c.LoveShow,c.QuickTransmigration]},{title:`Our Story`,layout:`grid`,supportsDesktopDecorations:!0,appIds:[c.CheckPhone,c.ResidentMode,c.Room,c.Social,c.EchoRecord,c.Gallery,c.LucidDream,c.XhsFreeRoam,c.XhsStock]},{title:`Daily Life`,layout:`grid`,supportsDesktopDecorations:!1,appIds:[c.Journal,c.CollectionHall,c.Novel,c.HalfSugar,c.Accounting,c.Study,c.Bank,c.Schedule,c.BusRealtime,c.ExpressTracking,c.HotSearch,c.ChatGPT,c.Claude,c.Music,c.Zhaixinglou,c.SpecialMoments]}',

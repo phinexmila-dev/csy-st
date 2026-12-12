@@ -249,7 +249,7 @@ test('OriginalPhoneUI inner butterfly menu switches mini/fullscreen without relo
         assert.equal(fullBtn.textContent, '全屏小手机');
         assert.equal(closeBtn.textContent, '关闭小手机回到酒馆');
 
-        // Switch to mini window without recreating/reloading iframe, and keep 390x844 proportional scale
+        // Switch to mini window without recreating/reloading iframe, and verify balanced phone-adapted geometry
         miniBtn.click();
         assert.equal(root.classList.contains('is-mini'), true);
         assert.equal(root.classList.contains('is-fullscreen'), false);
@@ -258,8 +258,14 @@ test('OriginalPhoneUI inner butterfly menu switches mini/fullscreen without relo
         assert.equal(document.querySelector('#csy-st-original-frame'), frameBefore);
         const shell = document.querySelector('#csy-st-original-shell');
         const miniScale = Number(shell.style.getPropertyValue('--csy-mini-scale'));
-        assert.ok(miniScale >= 0.5 && miniScale <= 0.82, `expected proportional mini scale, got ${miniScale}`);
-        assert.ok(shell.style.width.endsWith('px') && shell.style.height.endsWith('px'));
+        assert.ok(miniScale >= 0.62 && miniScale <= 0.92, `expected balanced mini scale, got ${miniScale}`);
+        const miniW = parseInt(shell.style.width, 10), miniH = parseInt(shell.style.height, 10);
+        assert.ok(miniW > 0 && miniH > 0 && (miniW / miniH) >= 0.54, `mini window should not be skinny: ${miniW}x${miniH}`);
+
+        // Transient empty scopeKey flicker must NOT crash-close the phone
+        c.state = { ...c.state, scopeKey: '' };
+        c.emit();
+        assert.equal(ui.isOpen, true);
 
         // Switch back to fullscreen without recreating/reloading iframe
         innerOrb.click();
