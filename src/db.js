@@ -210,6 +210,18 @@ async function idbGetByCharKey(storeName, charKey) {
     });
 }
 
+const REPLACE_MAP_KEYS = new Set(['phoneRegexOverrides', 'phoneUnhiddenFloorsByScope']);
+
+function sanitizePlainMap(source) {
+    const out = {};
+    if (!source || typeof source !== 'object' || Array.isArray(source)) return out;
+    for (const [k, v] of Object.entries(source)) {
+        if (['__proto__', 'constructor', 'prototype'].includes(k)) continue;
+        if (v !== undefined) out[k] = structuredClone(v);
+    }
+    return out;
+}
+
 function deepMerge(target, source) {
     if (!source || typeof source !== 'object') return structuredClone(target);
     const out = structuredClone(target);
@@ -217,7 +229,9 @@ function deepMerge(target, source) {
     for (const [k, v] of Object.entries(source)) {
         if (['__proto__', 'constructor', 'prototype'].includes(k)) continue;
         if (!isDynamicMap && !Object.hasOwn(target, k)) continue;
-        if (v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' && !Array.isArray(out[k])) {
+        if (REPLACE_MAP_KEYS.has(k) && v && typeof v === 'object' && !Array.isArray(v)) {
+            out[k] = sanitizePlainMap(v);
+        } else if (v && typeof v === 'object' && !Array.isArray(v) && out[k] && typeof out[k] === 'object' && !Array.isArray(out[k])) {
             out[k] = deepMerge(out[k], v);
         } else if (v !== undefined) {
             out[k] = structuredClone(v);

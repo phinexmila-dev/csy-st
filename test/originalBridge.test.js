@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parseHTML } from 'linkedom';
 import 'fake-indexeddb/auto';
 import { scopeNames, scopedStorage } from '../src/originalStorage.js';
-import { networkRule, stripChainOfThought, sanitizeChatJsonPayload } from '../src/originalNetwork.js';
+import { networkRule, stripChainOfThought, sanitizeChatJsonPayload, createStreamingTagFilter } from '../src/originalNetwork.js';
 import { syncOriginalData } from '../src/originalFrameClient.js';
 import { hostData } from '../src/originalHostBridge.js';
 import { bindAccount } from '../src/db.js';
@@ -95,6 +95,11 @@ test('stripChainOfThought & sanitizeChatJsonPayload strip <think>/<thought>/reas
     });
     assert.equal(geminiPayload.candidates[0].content.parts.length, 1);
     assert.equal(geminiPayload.candidates[0].content.parts[0].text, '明早见。');
+
+    // Streaming filter strips split <think> tags and preserves trailing '<3' on flush
+    const sf = createStreamingTagFilter();
+    const out1 = sf.push('早安<thi') + sf.push('nk>秘密思考') + sf.push('</think>今天开心 <3') + sf.flush();
+    assert.equal(out1, '早安今天开心 <3');
 });
 
 test('syncOriginalData purges preset-sully-v2 default demo character', async () => {
@@ -196,6 +201,15 @@ test('hostData memory settings switch between BaiBaiBook and ST native floors, a
         const nativeCtx = await bridge.context();
         assert.match(nativeCtx, /这是一条被酒馆隐藏的剧情楼层/);
         assert.match(nativeCtx, /密注：不该给酒馆看/);
+
+        // Resetting Regex overrides actually clears phoneRegexOverrides in IndexedDB
+        const resetRes = await bridge.saveMemorySettings({ resetRegexOverrides: true, stRecentFloorsCount: 0 });
+        assert.equal(resetRes.regexScripts[0].overridden, false);
+        assert.equal(resetRes.regexScripts[0].phoneEnabled, true);
+        assert.equal(resetRes.stRecentFloorsCount, 0);
+        // With stRecentFloorsCount=0 and sendAllStFloors=false, no floors are injected
+        const zeroCtx = await bridge.context();
+        assert.doesNotMatch(zeroCtx, /这是一条被酒馆隐藏的剧情楼层/);
     } finally {
         delete globalThis.SillyTavern;
         delete globalThis.STBaiBaiBook;

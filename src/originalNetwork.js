@@ -70,10 +70,10 @@ export function sanitizeChatJsonPayload(data){
  return data;
 }
 
-function createStreamingTagFilter(){
+export function createStreamingTagFilter(){
  let insideTag=null, pending='';
  const openRe=new RegExp(`<(${COT_TAG_NAMES})(?:\\s[^>]*)?>`,'i');
- return function push(chunk){
+ function push(chunk){
    if(typeof chunk!=='string'||!chunk)return '';
    pending+=chunk;
    let out='';
@@ -110,7 +110,14 @@ function createStreamingTagFilter(){
      pending='';
    }
    return out;
- };
+ }
+ function flush(){
+   if(insideTag){pending='';return '';}
+   const rem=pending;
+   pending='';
+   return rem;
+ }
+ return {push,flush};
 }
 
 function filterSseResponse(res,w){
@@ -121,7 +128,14 @@ function filterSseResponse(res,w){
  const processLine=line=>{
    if(!line.startsWith('data:'))return line;
    const payload=line.slice(5).trim();
-   if(!payload||payload==='[DONE]')return line;
+   if(!payload)return line;
+   if(payload==='[DONE]'){
+     const rem=tagFilter.flush();
+     if(rem){
+       return 'data: '+JSON.stringify({choices:[{index:0,delta:{content:rem}}]})+'\n'+line;
+     }
+     return line;
+   }
    try{
      const obj=JSON.parse(payload);
      if(Array.isArray(obj.choices)){
@@ -129,7 +143,13 @@ function filterSseResponse(res,w){
          if(ch?.delta&&typeof ch.delta==='object'){
            delete ch.delta.reasoning_content;delete ch.delta.reasoning;delete ch.delta.thinking;delete ch.delta.thought;
            if(typeof ch.delta.content==='string'){
-             ch.delta.content=tagFilter(ch.delta.content);
+             ch.delta.content=tagFilter.push(ch.delta.content);
+           }
+         }
+         if(ch?.finish_reason){
+           const rem=tagFilter.flush();
+           if(rem){
+             ch.delta=ch.delta&&typeof ch.delta==='object'?{...ch.delta,content:(ch.delta.content||'')+rem}:{content:rem};
            }
          }
          if(ch?.message&&typeof ch.message==='object'){
@@ -140,12 +160,19 @@ function filterSseResponse(res,w){
          }
        }
      }
+     if(obj.type==='content_block_delta'&&obj.delta&&typeof obj.delta==='object'){
+       if(obj.delta.type==='thinking_delta'){
+         obj.delta={type:'text_delta',text:''};
+       }else if(obj.delta.type==='text_delta'&&typeof obj.delta.text==='string'){
+         obj.delta.text=tagFilter.push(obj.delta.text);
+       }
+     }
      if(Array.isArray(obj.candidates)){
        for(const cand of obj.candidates){
          if(Array.isArray(cand?.content?.parts)){
            cand.content.parts=cand.content.parts
              .filter(p=>p&&!p.thought)
-             .map(p=>p&&typeof p.text==='string'?{...p,text:tagFilter(p.text)}:p);
+             .map(p=>p&&typeof p.text==='string'?{...p,text:tagFilter.push(p.text)}:p);
          }
        }
      }

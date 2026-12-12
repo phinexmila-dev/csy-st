@@ -516,7 +516,7 @@ function applyPhoneRegexScripts(text, scripts, overrides, { placement, character
         const matchesMode = (
             (item.markdownOnly && isMarkdown)
             || (item.promptOnly && isPrompt)
-            || (!item.markdownOnly && !item.promptOnly && !isMarkdown && !isPrompt)
+            || (!item.markdownOnly && !item.promptOnly && (!isMarkdown && !isPrompt || (item.tavernDisabled && isPrompt)))
         );
         if (!matchesMode) continue;
 

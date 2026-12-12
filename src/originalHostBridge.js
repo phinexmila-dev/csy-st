@@ -36,7 +36,7 @@ export function hostData(scope,guard){
         const sendAll=Boolean(sync.sendAllStFloors);
         const rawCount=Number(sync.stRecentFloorsCount??6);
         const count=Math.max(0,Number.isFinite(rawCount)?Math.floor(rawCount):6);
-        const effectiveLimit=sendAll?Infinity:(count||(book!==null?6:0));
+        const effectiveLimit=sendAll?Infinity:count;
         const unhiddenFloors=Array.isArray(sync.phoneUnhiddenFloorsByScope?.[scope])?sync.phoneUnhiddenFloorsByScope[scope]:[];
         const regexOverrides=sync.phoneRegexOverrides&&typeof sync.phoneRegexOverrides==='object'?sync.phoneRegexOverrides:{};
         const floors=(effectiveLimit===Infinity||effectiveLimit>0)?getRecentSTFloors(effectiveLimit,{
