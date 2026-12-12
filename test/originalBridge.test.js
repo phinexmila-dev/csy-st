@@ -6,8 +6,10 @@ import { scopeNames, scopedStorage } from '../src/originalStorage.js';
 import { networkRule, stripChainOfThought, sanitizeChatJsonPayload, createStreamingTagFilter } from '../src/originalNetwork.js';
 import { syncOriginalData } from '../src/originalFrameClient.js';
 import { hostData } from '../src/originalHostBridge.js';
-import { bindAccount } from '../src/db.js';
-import { PhoneController } from '../src/phoneController.js';
+import { FloorProactiveEngine } from '../src/originalProactiveEngine.js';
+import { bindAccount, saveSettings } from '../src/db.js';
+import { PhoneController, makeScope } from '../src/phoneController.js';
+import { getActiveCharacterState, getActiveUserPersona } from '../src/stBridge.js';
 import { OriginalPhoneUI } from '../src/originalPhoneUI.js';
 import { host } from './fixtures.js';
 
@@ -288,6 +290,122 @@ test('OriginalPhoneUI inner butterfly menu switches mini/fullscreen without relo
         assert.equal(document.querySelector('#csy-st-original'), null);
         assert.equal(document.querySelector('#csy-st-orb').hidden, false);
     } finally {
+        ui.destroy();
+        c.destroy();
+        delete globalThis.SillyTavern;
+        delete globalThis.STBaiBaiBook;
+        delete globalThis.window;
+        delete globalThis.document;
+    }
+});
+
+test('FloorProactiveEngine triggers proactive message on AI floor completion, respects per-char toggle & strategy limits, and lights orb badge', async () => {
+    const { document, window } = parseHTML('<html><body></body></html>');
+    globalThis.document = document;
+    globalThis.window = window;
+    const ctx = host();
+    bindAccount('inner-orb-test');
+
+    await saveSettings({
+        sync: {
+            stripChainOfThought: true,
+        },
+        mainApi: {
+            baseUrl: 'https://proactive.example.invalid/v1',
+            apiKey: 'sk-test',
+            model: 'proactive-model',
+            temperature: 0.7,
+        },
+        autonomy: {
+            enabled: true,
+            triggerOnFloorRendered: true,
+            mode: 'always',
+            cooldownMinutes: 0,
+            dailyLimit: 20,
+            triggerProbability: 100,
+            maxUnrepliedCount: 5,
+            preferSubApi: false,
+            allowedCharMap: {},
+            runtimeStatsByScope: {},
+        },
+    });
+
+    const c = new PhoneController();
+    const ui = new OriginalPhoneUI(c, { account: 'inner-orb-test' });
+    ui.mount();
+
+    const apiCalls = [];
+    const fakeFetch = async (url, init) => {
+        apiCalls.push({ url: String(url), body: JSON.parse(init.body) });
+        return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+                choices: [{
+                    message: {
+                        role: 'assistant',
+                        content: '<think>刚才在酒馆淋雨了</think>刚到家，你没有感冒吧？',
+                    },
+                }],
+            }),
+        };
+    };
+
+    const engine = new FloorProactiveEngine({
+        account: 'inner-orb-test',
+        ui,
+        fetchImpl: fakeFetch,
+    });
+
+    try {
+        ctx.chat.push({
+            name: '苏宁',
+            is_user: false,
+            is_system: false,
+            mes: '雨停了，我们在屋檐下道别。',
+        });
+
+        const res1 = await engine.checkAndTriggerLatestFloor();
+        assert.equal(res1.triggered, true);
+        assert.equal(res1.charName, '苏宁');
+        assert.equal(res1.content, '刚到家，你没有感冒吧？');
+        assert.equal(apiCalls.length, 1);
+        assert.equal(new URL(apiCalls[0].url).hostname, 'proactive.example.invalid');
+
+        // Unread badge on butterfly orb lights up when phone is closed
+        const badge = document.querySelector('#csy-st-orb-badge');
+        assert.equal(badge.hidden, false);
+        assert.equal(badge.textContent, '1');
+
+        // Calling again on the same floor+swipe is deduplicated
+        const resDup = await engine.checkAndTriggerLatestFloor();
+        assert.equal(resDup.triggered, false);
+        assert.equal(resDup.reason, 'already_triggered_for_floor');
+        assert.equal(apiCalls.length, 1);
+
+        // Disabling the character in AgentSettings stops proactive triggers on new floors
+        const scopeKey = makeScope(getActiveCharacterState(), getActiveUserPersona());
+        const bridge = hostData(scopeKey, () => {});
+        const agentCfg = await bridge.saveAgentSettings({
+            toggleChar: { id: 'st:host', enabled: false },
+        });
+        assert.equal(agentCfg.characters[0].enabled, false);
+
+        ctx.chat.push({
+            name: '苏宁',
+            is_user: false,
+            is_system: false,
+            mes: '第二天清晨的阳光洒进画室。',
+        });
+        const resDisabled = await engine.checkAndTriggerLatestFloor();
+        assert.equal(resDisabled.triggered, false);
+        assert.equal(resDisabled.reason, 'no_allowed_character');
+
+        // Opening the phone clears the unread badge
+        await ui.open();
+        assert.equal(badge.hidden, true);
+    } finally {
+        engine.destroy();
         ui.destroy();
         c.destroy();
         delete globalThis.SillyTavern;
