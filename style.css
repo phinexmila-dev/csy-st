@@ -12,7 +12,7 @@
 @media(max-width:620px){#csy-st-original.is-fullscreen #csy-st-original-shell{width:100vw;width:100dvw;height:100vh;height:100dvh;}}
 
 /* In mini-window mode, adapt the base viewport to the user's real phone proportion (balanced, never skinny) and scale proportionally */
-#csy-st-original.is-mini #csy-st-original-shell { position:fixed; pointer-events:auto; right:max(12px,env(safe-area-inset-right)); top:max(36px,env(safe-area-inset-top)); width:320px; height:540px; border-radius:26px; box-shadow:0 22px 54px rgb(15 23 42 / .42), 0 0 0 1.5px rgb(255 255 255 / .56); }
+#csy-st-original.is-mini #csy-st-original-shell { position:fixed; pointer-events:auto; right:max(12px,env(safe-area-inset-right)); top:max(36px,env(safe-area-inset-top)); width:320px; height:450px; border-radius:26px; box-shadow:0 22px 54px rgb(15 23 42 / .42), 0 0 0 1.5px rgb(255 255 255 / .56); }
 
 #csy-st-mini-drag { display:none; position:absolute; top:0; left:0; right:0; height:24px; z-index:25; align-items:flex-start; justify-content:center; padding-top:5px; box-sizing:border-box; cursor:grab; touch-action:none; user-select:none; background:transparent; }
 #csy-st-mini-drag:active { cursor:grabbing; }
@@ -20,7 +20,7 @@
 .csy-st-mini-grip { width:38px; height:4px; border-radius:999px; background:rgb(255 255 255 / .76); box-shadow:0 1px 4px rgb(15 23 42 / .32); pointer-events:none; }
 
 #csy-st-original-frame { display:block; flex:1 1 auto; width:100%; height:100%; min-height:0; box-sizing:border-box; border:0; margin:0; padding:0; background:#fdf9fb; color-scheme:normal; }
-#csy-st-original.is-mini #csy-st-original-frame { position:absolute; top:0; left:0; width:var(--csy-mini-base-w, 390px); height:var(--csy-mini-base-h, 660px); flex:none; transform:scale(var(--csy-mini-scale, 0.82)); transform-origin:0 0; }
+#csy-st-original.is-mini #csy-st-original-frame { position:absolute; top:0; left:0; width:var(--csy-mini-base-w, 390px); height:var(--csy-mini-base-h, 550px); flex:none; transform:scale(var(--csy-mini-scale, 0.82)); transform-origin:0 0; }
 
 /* Inner floating butterfly button & frosted option menu */
 #csy-st-inner-orb { position:absolute; z-index:30; right:10px; top:56%; width:42px; height:42px; min-width:0; min-height:0; margin:0; padding:0; border:0; border-radius:0; appearance:none; background:transparent; box-shadow:none; cursor:pointer; touch-action:none; user-select:none; -webkit-tap-highlight-color:transparent; filter:drop-shadow(0 4px 10px rgb(15 23 42 / .28)); transition:transform .16s ease, opacity .16s ease; opacity:.92; }

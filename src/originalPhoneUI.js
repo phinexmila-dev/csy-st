@@ -1,6 +1,6 @@
 import {scopeNames} from './originalStorage.js';
 import {hostData} from './originalHostBridge.js';
-const entryUrl=new URL('../original/index.html?v=9',import.meta.url);
+const entryUrl=new URL('../original/index.html?v=10',import.meta.url);
 const entry=entryUrl.href;
 const butterfly=new URL('../original/assets/chuanjian/home-entry-butterfly.png',import.meta.url);
 export class OriginalPhoneUI {
@@ -47,12 +47,12 @@ export class OriginalPhoneUI {
    const vw=Math.max(320,Number(window.innerWidth)||390);
    const vh=Math.max(480,Number(window.innerHeight)||844);
    const isMobile=vw<=620;
-   // Match the user's real phone proportion (balanced ~1:1.62..1.72, never skinny 2.16:1)
+   // Compact, balanced mini-window proportion (~1:1.34..1.44 on mobile) so it is never too tall
    const baseW=isMobile?Math.min(390,Math.max(360,Math.round(vw))):390;
-   const targetAspect=isMobile?Math.min(1.72,Math.max(1.52,(vh/vw)*0.88)):1.76;
+   const targetAspect=isMobile?Math.min(1.44,Math.max(1.32,(vh/vw)*0.72)):1.48;
    const baseH=Math.round(baseW*targetAspect);
    const maxW=isMobile?Math.round(vw*0.86):Math.min(368,Math.round(vw*0.44));
-   const maxH=isMobile?Math.round(vh*0.72):Math.min(680,Math.round(vh*0.78));
+   const maxH=isMobile?Math.round(vh*0.58):Math.min(560,Math.round(vh*0.66));
    const rawScale=Math.min(maxW/baseW,maxH/baseH,isMobile?0.88:0.92);
    const scale=Math.max(0.62,Math.min(0.92,rawScale));
    const w=Math.round(baseW*scale);
@@ -66,7 +66,7 @@ export class OriginalPhoneUI {
      if(isMobile){
        this.shell.style.left=Math.max(8,Math.round((vw-w)/2))+'px';
        this.shell.style.right='auto';
-       this.shell.style.top=Math.max(24,Math.round((vh-h)*0.28))+'px';
+       this.shell.style.top=Math.max(24,Math.round((vh-h)*0.22))+'px';
      }else{
        this.shell.style.left='';
        this.shell.style.right='16px';
