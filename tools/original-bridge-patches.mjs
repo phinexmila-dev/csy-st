@@ -11,7 +11,9 @@ export function patchBridge(file,s){
  }
  if(file==='assets/pushSubscription-BKV9_ja1.js'){
     s=once(s,'let a=e.status===`fulfilled`?e.value:[],o=t.status===`fulfilled`?t.value:[]','let a=e.status===`fulfilled`?e.value.filter(globalThis.__csyStVisible):[],o=t.status===`fulfilled`?t.value.filter(globalThis.__csyStVisible):[]');
-    s=once(s,'r.find(e=>e.id===n.id)?n.id:r[0].id','(r.find(e=>e.id.startsWith(`st:`))||r.find(e=>e.id===n.id)||r[0]).id');
+    s=once(s,'if(!f.some(e=>e.id===n.id))await E.saveCharacter(n),f=[...f,n];','if(globalThis.__csyStVisible(n)&&!f.some(e=>e.id===n.id))await E.saveCharacter(n),f=[...f,n];');
+    s=once(s,'r.find(e=>e.id===n.id)?n.id:r[0].id','((r.find(e=>e.id.startsWith(`st:`))||r.find(e=>e.id===n.id)||r[0])?.id||``)');
+    s=once(s,'else{await E.saveCharacter(n),f=[n];','else if(globalThis.__csyStVisible(n)){await E.saveCharacter(n),f=[n];');
  }
  if(file==='assets/OSContext-BD0bsZbn.js'){
     s=once(s,'N(t.map(xX)),n&&oe(n);','N(t.map(xX)),n&&oe({...n,avatar:n.avatar||SX(n.name||`User`)});');

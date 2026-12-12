@@ -7,7 +7,10 @@ export async function syncOriginalData(db,{cards,groups,user,messages,api},store
     if(api.embedding?.enabled&&api.embedding.baseUrl){seed('embedding_base_url',api.embedding.baseUrl);seed('embedding_model',api.embedding.model);if(api.embedding.apiKey)seed('embedding_api_key',api.embedding.apiKey);}
     seed('csy-st-api-migrated','1');
  }
- const now=Date.now();for(const card of cards){const old=await db.getCharacterById(card.id);await db.saveCharacter({createdAt:now,...old,...card,avatar:card.avatar||old?.avatar||''});}
+ const now=Date.now();
+ // Purge the upstream default demo character ("Sully") so only the user's real Tavern/custom characters appear.
+ if(typeof db.deleteCharacter==='function'){try{await db.deleteCharacter('preset-sully-v2');}catch{}}
+ for(const card of cards){const old=await db.getCharacterById(card.id);await db.saveCharacter({createdAt:now,...old,...card,avatar:card.avatar||old?.avatar||''});}
  const oldGroups=await db.getGroups();for(const group of groups)await db.saveGroup({createdAt:now,...oldGroups.find(g=>g.id===group.id),...group});
  const me=await db.getUserProfile()||{};await db.saveUserProfile({...me,...user,avatar:user.avatar||me.avatar||''});
  // Use the native store's own backend-id de-duplication, including after an interrupted migration.

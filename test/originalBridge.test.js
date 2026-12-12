@@ -4,6 +4,7 @@ import { parseHTML } from 'linkedom';
 import 'fake-indexeddb/auto';
 import { scopeNames, scopedStorage } from '../src/originalStorage.js';
 import { networkRule, stripChainOfThought, sanitizeChatJsonPayload } from '../src/originalNetwork.js';
+import { syncOriginalData } from '../src/originalFrameClient.js';
 import { bindAccount } from '../src/db.js';
 import { PhoneController } from '../src/phoneController.js';
 import { OriginalPhoneUI } from '../src/originalPhoneUI.js';
@@ -93,6 +94,31 @@ test('stripChainOfThought & sanitizeChatJsonPayload strip <think>/<thought>/reas
     });
     assert.equal(geminiPayload.candidates[0].content.parts.length, 1);
     assert.equal(geminiPayload.candidates[0].content.parts[0].text, '明早见。');
+});
+
+test('syncOriginalData purges preset-sully-v2 default demo character', async () => {
+    const deleted = [];
+    const saved = [];
+    const fakeDb = {
+        deleteCharacter: async id => { deleted.push(id); },
+        getCharacterById: async () => null,
+        saveCharacter: async c => { saved.push(c); },
+        getGroups: async () => [],
+        saveGroup: async () => {},
+        getUserProfile: async () => ({}),
+        saveUserProfile: async () => {},
+        saveMessageOnceByBackendId: async () => {},
+    };
+    await syncOriginalData(fakeDb, {
+        cards: [{ id: 'st:host', name: 'Seraphina', avatar: '', description: '', persona: '' }],
+        groups: [],
+        user: { name: 'User', bio: '', avatar: '' },
+        messages: [],
+        api: {},
+    }, memStorage());
+    assert.deepEqual(deleted, ['preset-sully-v2']);
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].id, 'st:host');
 });
 
 test('OriginalPhoneUI inner butterfly menu switches mini/fullscreen without reloading iframe and closes back to Tavern', async () => {
