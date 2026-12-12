@@ -17,6 +17,7 @@ export function patchBridge(file,s){
  }
  if(file==='assets/OSContext-BD0bsZbn.js'){
     s=once(s,'N(t.map(xX)),n&&oe(n);','N(t.map(xX)),n&&oe({...n,avatar:n.avatar||SX(n.name||`User`)});');
+    s=once(s,'Lq=new Set([i.FAQ,i.Crosstime,i.Gemini,i.ChillBoxLiarsTavern,i.ChillBoxLife])','Lq=new Set([i.FAQ,i.Crosstime,i.Gemini,i.ChillBoxLiarsTavern,i.ChillBoxLife,i.Date,i.Theater,i.StoryPhone,i.ChatGPT,i.Claude,i.BusRealtime,i.ExpressTracking,i.HotSearch,i.XhsStock,i.XhsFreeRoam])');
     s=once(s,'## Available character accounts\\n${sy(e.characters,e.char)}`,user:o','## Available character accounts\\n${sy(e.characters,e.char)}${globalThis.__csyStTag}`,user:o');
     // Ledger and local memory receive the original, online-only prompt. The marker expands only in the final approved network request.
     s=once(s,'messages:ia(At),toolRegistry:on','messages:ia(globalThis.__csyStMark(At)),toolRegistry:on');
@@ -32,6 +33,11 @@ export function patchBridge(file,s){
         s,
         'Si=[{title:`Together`,layout:`collage`,supportsDesktopDecorations:!1,appIds:[c.Theater,c.Trajectory,c.Date,c.Game,c.NianNian,c.LoveShow,c.QuickTransmigration]},{title:`Our Story`,layout:`grid`,supportsDesktopDecorations:!0,appIds:[c.CheckPhone,c.ResidentMode,c.Room,c.Social,c.EchoRecord,c.Gallery,c.LucidDream,c.XhsFreeRoam,c.XhsStock]},{title:`Daily Life`,layout:`grid`,supportsDesktopDecorations:!1,appIds:[c.Journal,c.CollectionHall,c.Novel,c.HalfSugar,c.Accounting,c.Study,c.Bank,c.Schedule,c.BusRealtime,c.ExpressTracking,c.HotSearch,c.ChatGPT,c.Claude,c.Music,c.Zhaixinglou,c.SpecialMoments]}',
         'Si=[{title:`Together`,layout:`collage`,supportsDesktopDecorations:!1,appIds:[c.Trajectory,c.Game,c.NianNian,c.LoveShow,c.QuickTransmigration]},{title:`Our Story`,layout:`grid`,supportsDesktopDecorations:!0,appIds:[c.CheckPhone,c.ResidentMode,c.Room,c.Social,c.EchoRecord,c.Gallery,c.LucidDream]},{title:`Daily Life`,layout:`grid`,supportsDesktopDecorations:!1,appIds:[c.Journal,c.CollectionHall,c.Novel,c.HalfSugar,c.Accounting,c.Study,c.Bank,c.Schedule,c.Music,c.Zhaixinglou,c.SpecialMoments]}'
+    );
+    s=once(
+        s,
+        'ho=[{id:`trajectory`,appId:c.Trajectory,name:`轨迹`,detail:`TRACE`,widgetKey:`together_trajectory`,left:1,top:7,width:15,height:57,className:`left-[1%] top-[7%] h-[57%] w-[15%]`},{id:`date`,appId:c.Date,name:`见面`,detail:`MEET`,widgetKey:`together_date`,left:21,top:28,width:15,height:67,className:`left-[21%] top-[28%] h-[67%] w-[15%]`},{id:`trpg`,appId:c.Game,name:`TRPG`,detail:`ROLE PLAY`,widgetKey:`together_trpg`,left:42,top:17,width:15,height:58,className:`left-[42%] top-[17%] h-[58%] w-[15%]`},{id:`niannian`,appId:c.NianNian,name:`水月观`,detail:`MOON`,widgetKey:`together_niannian`,left:63,top:9,width:15,height:50,className:`left-[63%] top-[9%] h-[50%] w-[15%]`},{id:`loveshow`,appId:c.LoveShow,name:`恋综`,detail:`LOVE SHOW`,widgetKey:`together_loveshow`,left:84,top:16,width:15,height:42,className:`right-[1%] top-[16%] h-[42%] w-[15%]`}],go=[{id:`ticket`,name:`约会`,widgetKey:mo}]',
+        'ho=[{id:`trajectory`,appId:c.Trajectory,name:`轨迹`,detail:`TRACE`,widgetKey:`together_trajectory`,left:4,top:10,width:18,height:56,className:`left-[4%] top-[10%] h-[56%] w-[18%]`},{id:`trpg`,appId:c.Game,name:`TRPG`,detail:`ROLE PLAY`,widgetKey:`together_trpg`,left:29,top:18,width:18,height:58,className:`left-[29%] top-[18%] h-[58%] w-[18%]`},{id:`niannian`,appId:c.NianNian,name:`水月观`,detail:`MOON`,widgetKey:`together_niannian`,left:54,top:9,width:18,height:52,className:`left-[54%] top-[9%] h-[52%] w-[18%]`},{id:`loveshow`,appId:c.LoveShow,name:`恋综`,detail:`LOVE SHOW`,widgetKey:`together_loveshow`,left:78,top:16,width:18,height:44,className:`right-[4%] top-[16%] h-[44%] w-[18%]`}],go=[]'
     );
  }
  if(file==='assets/Settings-C__XEdH9.js'){
