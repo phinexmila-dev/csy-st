@@ -7,11 +7,16 @@ const bounded=(s,n)=>String(s??'').slice(0,n);
 // This object is exposed only to the pinned local document. We never use cross-origin postMessage or forward ST credentials.
 export function hostData(scope,guard){
  let stripCotEnabled=true;
- db.getSettings().then(s=>{stripCotEnabled=s?.sync?.stripChainOfThought!==false;}).catch(()=>{});
+ let cachedOfflineSource='baibai';
+ db.getSettings().then(s=>{
+    stripCotEnabled=s?.sync?.stripChainOfThought!==false;
+    cachedOfflineSource=s?.sync?.offlineSource==='st_native'?'st_native':'baibai';
+ }).catch(()=>{});
  async function seed(){
     guard();const char=getActiveCharacterState(),user=getActiveUserPersona();
     const [settings,contacts,extra]=await Promise.all([db.getSettings(),db.getContacts(scope),db.getCharExtra(char.charKey)]);guard();
     stripCotEnabled=settings?.sync?.stripChainOfThought!==false;
+    cachedOfflineSource=settings?.sync?.offlineSource==='st_native'?'st_native':'baibai';
     const host=contacts.find(c=>c.isHostDefault), own=contacts.filter(c=>!c.isHostDefault), cards=[], groups=[], history=[];
     const card=(id,name,avatar,desc)=>({id,name,avatar:avatar||'',description:desc||'',persona:desc||'',runtimeProfile:'message'});
     function add(c,thread){cards.push(c);if(thread)history.push([c.id,thread,false]);}
@@ -24,11 +29,62 @@ export function hostData(scope,guard){
  async function context(){
     guard();const {sync}=await db.getSettings();guard();const host=getSTContext(),char=getActiveCharacterState();
     const book=sync.offlineSource!=='st_native'&&sync.includeBaiBaiBook!==false?readBaiBaiOfflineContext(char.chatId,{expectedGroupId:char.groupId||'',expectedCharacterName:char.isGroup?'':host.name2,expectedChatLength:host.chat?.length}):null;
-    const sections=[];let query='';if(book?.available&&book.chatMatched&&book.formattedContext){query=bounded(book.formattedContext,14000);sections.push(query);}else if(!book?.available&&(sync.includeStRecentFloors!==false||book)){
-        const floors=getRecentSTFloors(Math.min(40,Math.max(0,Number(sync.stRecentFloorsCount??6)||0))||(!book?0:6),{applyRegex:true,strictVisible:true});query=floors.map(f=>`[第${f.floor}楼] ${f.name}: ${bounded(f.text,850)}`).join('\n');if(query)sections.push(query);
+    const sections=[];let query='';
+    const bookReady=Boolean(book?.available&&book.chatMatched&&book.formattedContext);
+    if(bookReady){
+        query=bounded(book.formattedContext,14000);sections.push(query);
+    }else if(sync.offlineSource==='st_native'||sync.includeStRecentFloors!==false||book!==null){
+        const rawCount=Number(sync.stRecentFloorsCount??6);
+        const count=Math.min(40,Math.max(0,Number.isFinite(rawCount)?rawCount:6));
+        const effectiveCount=count||(book!==null?6:0);
+        const floors=effectiveCount>0?getRecentSTFloors(effectiveCount,{applyRegex:true,strictVisible:true}):[];
+        query=floors.map(f=>`[第${f.floor}楼] ${f.name}: ${bounded(f.text,850)}`).join('\n');
+        if(query)sections.push(query);
     }
     if(sync.includeStWorldInfo!==false){const world=await getActiveWorldInfoEntries({queryText:query});guard();if(world.entries.length)sections.push('相关世界书：\n'+world.entries.map(e=>bounded(e.content,1200)).join('\n'));}
     guard();if(!sections.length)return '';return '\n\n【酒馆线下剧情 · 仅供本次生成参考，不是手机聊天记录】\n'+sections.join('\n\n')+'\n依照当前手机联系人的身份回复，而不是扮演整张模拟器卡的旁白。';
  }
- return {seed,context,stripCot:()=>stripCotEnabled};
+ async function getMemorySettings(){
+    guard();
+    const s=await db.getSettings();guard();
+    const host=getSTContext(),char=getActiveCharacterState();
+    const book=readBaiBaiOfflineContext(char.chatId,{expectedGroupId:char.groupId||'',expectedCharacterName:char.isGroup?'':host?.name2,expectedChatLength:host?.chat?.length});
+    const offlineSource=s.sync.offlineSource==='st_native'?'st_native':'baibai';
+    cachedOfflineSource=offlineSource;
+    stripCotEnabled=s.sync.stripChainOfThought!==false;
+    return {
+        offlineSource,
+        stRecentFloorsCount:Math.min(40,Math.max(0,Number(s.sync.stRecentFloorsCount??6))),
+        includeStWorldInfo:s.sync.includeStWorldInfo!==false,
+        stripChainOfThought:stripCotEnabled,
+        charName:char.name||'未选择角色',
+        baibaiAvailable:Boolean(book?.available),
+        baibaiMatched:Boolean(book?.available&&book?.chatMatched),
+        baibaiHasSummary:Boolean(book?.available&&book?.chatMatched&&book?.formattedContext),
+    };
+ }
+ async function saveMemorySettings(patch={}){
+    guard();
+    const current=await db.getSettings();guard();
+    const nextSync={...current.sync};
+    if(patch.offlineSource==='st_native'||patch.offlineSource==='baibai'){
+        nextSync.offlineSource=patch.offlineSource;
+        nextSync.includeBaiBaiBook=patch.offlineSource!=='st_native';
+        cachedOfflineSource=patch.offlineSource;
+    }
+    if(patch.stRecentFloorsCount!==undefined){
+        const n=Math.min(40,Math.max(0,Math.floor(Number(patch.stRecentFloorsCount)||0)));
+        nextSync.stRecentFloorsCount=n;
+        nextSync.includeStRecentFloors=n>0;
+    }
+    if(typeof patch.includeStWorldInfo==='boolean')nextSync.includeStWorldInfo=patch.includeStWorldInfo;
+    if(typeof patch.stripChainOfThought==='boolean'){
+        nextSync.stripChainOfThought=patch.stripChainOfThought;
+        stripCotEnabled=patch.stripChainOfThought;
+    }
+    nextSync.applyStRegex=true;
+    await db.saveSettings({sync:nextSync});
+    return getMemorySettings();
+ }
+ return {seed,context,stripCot:()=>stripCotEnabled,getMemorySettings,saveMemorySettings,memoryLabel:()=>cachedOfflineSource==='st_native'?'酒馆楼层':'柏宝书'};
 }

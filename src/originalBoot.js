@@ -9,6 +9,7 @@ async function boot(){
  const tag='\n[CSYST-'+Array.from(crypto.getRandomValues(new Uint32Array(4)),n=>n.toString(16)).join('-')+']';
  window.__csyStTag=tag;window.__csyStMark=messages=>{const out=messages.map(m=>({...m})),m=out.find(m=>m.role==='system'&&typeof m.content==='string');if(m)m.content+=tag;else out.unshift({role:'system',content:tag});return out;};
  installNetwork(window,{...env,tag});window.__csyStExit=env.close;
+ window.__csyStMemorySettings={get:env.getMemorySettings,save:env.saveMemorySettings,label:()=>env.memoryLabel?.()||'柏宝书'};
  const hostRoutes=new Set(['date','theater','neverland','love_show','quick_transmigration','trpg','nian_nian','story_phone','chatgpt','claude','gemini']);
  window.__csyStRoute=id=>{if(!hostRoutes.has(id))return false;env.close();return true;};
  window.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();env.close();}});

@@ -56,6 +56,7 @@ export const DEFAULT_SETTINGS = {
         includeBaiBaiBook: true,
         includeStRecentFloors: true,
         applyStRegex: true,
+        stripChainOfThought: true,
         stRecentFloorsCount: 6,
         onlineContextCount: 30,
         onlineMemoryRecallCount: 6,

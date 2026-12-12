@@ -5,6 +5,7 @@ import 'fake-indexeddb/auto';
 import { scopeNames, scopedStorage } from '../src/originalStorage.js';
 import { networkRule, stripChainOfThought, sanitizeChatJsonPayload } from '../src/originalNetwork.js';
 import { syncOriginalData } from '../src/originalFrameClient.js';
+import { hostData } from '../src/originalHostBridge.js';
 import { bindAccount } from '../src/db.js';
 import { PhoneController } from '../src/phoneController.js';
 import { OriginalPhoneUI } from '../src/originalPhoneUI.js';
@@ -119,6 +120,38 @@ test('syncOriginalData purges preset-sully-v2 default demo character', async () 
     assert.deepEqual(deleted, ['preset-sully-v2']);
     assert.equal(saved.length, 1);
     assert.equal(saved[0].id, 'st:host');
+});
+
+test('hostData memory settings switch between BaiBaiBook and ST native floors, and empty BaiBaiBook falls back to visible floors', async () => {
+    host();
+    // Simulate BaiBaiBook installed & enabled, but current chat has no summary yet
+    globalThis.STBaiBaiBook = {
+        getSnapshot: () => ({ chatId: 'chat-A', summary: '', events: [], npcs: [] }),
+        getInjectedHistory: () => '',
+    };
+    bindAccount('inner-orb-test');
+    const bridge = hostData('["char_0","chat-A","User"]', () => {});
+    try {
+        const init = await bridge.getMemorySettings();
+        assert.equal(init.offlineSource, 'baibai');
+        assert.equal(bridge.memoryLabel(), '柏宝书');
+
+        // Empty BaiBaiBook summary must still fall back to visible ST floors
+        const ctxFallback = await bridge.context();
+        assert.match(ctxFallback, /酒馆线下剧情/);
+        assert.match(ctxFallback, /第\d+楼/);
+
+        // Switch to st_native in-phone
+        const updated = await bridge.saveMemorySettings({ offlineSource: 'st_native', stRecentFloorsCount: 10, stripChainOfThought: false });
+        assert.equal(updated.offlineSource, 'st_native');
+        assert.equal(updated.stRecentFloorsCount, 10);
+        assert.equal(updated.stripChainOfThought, false);
+        assert.equal(bridge.memoryLabel(), '酒馆楼层');
+        assert.equal(bridge.stripCot(), false);
+    } finally {
+        delete globalThis.SillyTavern;
+        delete globalThis.STBaiBaiBook;
+    }
 });
 
 test('OriginalPhoneUI inner butterfly menu switches mini/fullscreen without reloading iframe and closes back to Tavern', async () => {
