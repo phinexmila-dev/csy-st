@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { parseHTML } from 'linkedom';
+import 'fake-indexeddb/auto';
 import { scopeNames, scopedStorage } from '../src/originalStorage.js';
 import { networkRule } from '../src/originalNetwork.js';
+import { bindAccount } from '../src/db.js';
+import { PhoneController } from '../src/phoneController.js';
+import { OriginalPhoneUI } from '../src/originalPhoneUI.js';
+import { host } from './fixtures.js';
 
 function memStorage() {
     const map = new Map();
@@ -55,4 +61,69 @@ test('originalNetwork allows local assets & phone-configured APIs, blocks SillyT
     // Never forwards to SillyTavern's built-in /api/* endpoints or unconfigured hosts
     assert.equal(networkRule('/api/backends/chat-completions/generate', { href, method: 'POST', storage, originalRoot }), false);
     assert.equal(networkRule('https://unconfigured.example.invalid/v1/chat/completions', { href, method: 'POST', storage, originalRoot }), false);
+});
+
+test('OriginalPhoneUI inner butterfly menu switches mini/fullscreen without reloading iframe and closes back to Tavern', async () => {
+    const { document, window } = parseHTML('<html><body></body></html>');
+    globalThis.document = document;
+    globalThis.window = window;
+    host();
+    bindAccount('inner-orb-test');
+    const c = new PhoneController();
+    const ui = new OriginalPhoneUI(c, { account: 'inner-orb-test' });
+    try {
+        ui.mount();
+        await ui.open();
+
+        const root = document.querySelector('#csy-st-original');
+        const frameBefore = document.querySelector('#csy-st-original-frame');
+        const innerOrb = document.querySelector('#csy-st-inner-orb');
+        const menu = document.querySelector('#csy-st-inner-menu');
+
+        assert.ok(root && frameBefore && innerOrb && menu);
+        assert.equal(root.classList.contains('is-fullscreen'), true);
+        assert.equal(menu.hidden, true);
+
+        // Open inner butterfly menu
+        innerOrb.click();
+        assert.equal(menu.hidden, false);
+        assert.equal(innerOrb.getAttribute('aria-expanded'), 'true');
+
+        const miniBtn = menu.querySelector('[data-mode="mini"]');
+        const fullBtn = menu.querySelector('[data-mode="fullscreen"]');
+        const closeBtn = menu.querySelector('[data-action="close"]');
+        assert.equal(miniBtn.textContent, '小窗小手机');
+        assert.equal(fullBtn.textContent, '全屏小手机');
+        assert.equal(closeBtn.textContent, '关闭小手机回到酒馆');
+
+        // Switch to mini window without recreating/reloading iframe
+        miniBtn.click();
+        assert.equal(root.classList.contains('is-mini'), true);
+        assert.equal(root.classList.contains('is-fullscreen'), false);
+        assert.equal(root.getAttribute('aria-modal'), 'false');
+        assert.equal(menu.hidden, true);
+        assert.equal(document.querySelector('#csy-st-original-frame'), frameBefore);
+
+        // Switch back to fullscreen without recreating/reloading iframe
+        innerOrb.click();
+        fullBtn.click();
+        assert.equal(root.classList.contains('is-fullscreen'), true);
+        assert.equal(root.classList.contains('is-mini'), false);
+        assert.equal(root.getAttribute('aria-modal'), 'true');
+        assert.equal(document.querySelector('#csy-st-original-frame'), frameBefore);
+
+        // Close phone and return to Tavern
+        innerOrb.click();
+        closeBtn.click();
+        assert.equal(ui.isOpen, false);
+        assert.equal(document.querySelector('#csy-st-original'), null);
+        assert.equal(document.querySelector('#csy-st-orb').hidden, false);
+    } finally {
+        ui.destroy();
+        c.destroy();
+        delete globalThis.SillyTavern;
+        delete globalThis.STBaiBaiBook;
+        delete globalThis.window;
+        delete globalThis.document;
+    }
 });

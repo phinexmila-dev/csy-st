@@ -3,27 +3,153 @@ import {hostData} from './originalHostBridge.js';
 const entry=new URL('../original/index.html',import.meta.url).href;
 const butterfly=new URL('../original/assets/chuanjian/home-entry-butterfly.png',import.meta.url);
 export class OriginalPhoneUI {
- constructor(controller,{account,isAccountCurrent=()=>true}){this.c=controller;this.account=account;this.accountOK=isAccountCurrent;this.seq=0;this.isOpen=false;}
+ constructor(controller,{account,isAccountCurrent=()=>true}){this.c=controller;this.account=account;this.accountOK=isAccountCurrent;this.seq=0;this.isOpen=false;this.mode='fullscreen';}
  mount(){
    const orb=this.orb=document.createElement('button');orb.id='csy-st-orb';orb.type='button';orb.title='打开 CSY 小手机';orb.setAttribute('aria-label',orb.title);const img=document.createElement('img');img.src=butterfly.href;img.alt='';img.draggable=false;orb.append(img);document.body.append(orb);
    let start=null,dragged=false;orb.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;const r=orb.getBoundingClientRect();start={x:e.clientX,y:e.clientY,left:r.left,top:r.top};dragged=false;orb.setPointerCapture?.(e.pointerId);});
    orb.addEventListener('pointermove',e=>{if(!start)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.hypot(dx,dy)<6&&!dragged)return;dragged=true;Object.assign(orb.style,{right:'auto',bottom:'auto',left:Math.min(Math.max(start.left+dx,0),Math.max(0,innerWidth-orb.offsetWidth))+'px',top:Math.min(Math.max(start.top+dy,0),Math.max(0,innerHeight-orb.offsetHeight))+'px'});});for(const evt of ['pointerup','pointercancel'])orb.addEventListener(evt,()=>{start=null;});
    orb.addEventListener('click',()=>{if(!dragged)this.open().catch(err=>this.error(err));dragged=false;});
    this.stop=this.c.subscribe(()=>{if(this.isOpen&&(this.c.state.scopeKey!==this.key||!this.accountOK()))this.close();});
-   this.onKey=e=>{if(this.isOpen&&e.key==='Escape'){e.preventDefault();this.close();}};window.addEventListener('keydown',this.onKey);
+   this.onKey=e=>{if(this.isOpen&&e.key==='Escape'){e.preventDefault();if(this.menu&&!this.menu.hidden)this.setMenuOpen(false);else this.close();}};window.addEventListener('keydown',this.onKey);
  }
  error(e){if(globalThis.toastr)globalThis.toastr.error(e.message,'CSY 小手机');else console.warn('[csy-st]',e.message);}
+ setMenuOpen(open){
+   if(!this.menu||!this.innerOrb)return;
+   const next=Boolean(open);
+   this.menu.hidden=!next;
+   this.innerOrb.setAttribute('aria-expanded',String(next));
+   if(next)this.positionMenu();
+ }
+ positionMenu(){
+   if(!this.menu||!this.innerOrb||!this.shell)return;
+   const sr=this.shell.getBoundingClientRect?.()||{left:0,top:0,width:390,height:844};
+   const br=this.innerOrb.getBoundingClientRect?.()||{left:sr.left+sr.width-52,top:sr.top+sr.height*0.5,width:42,height:42};
+   const relX=br.left-sr.left, relY=br.top-sr.top;
+   const openLeft=relX>sr.width/2;
+   const openUp=relY>sr.height*0.62;
+   Object.assign(this.menu.style,{
+     left:openLeft?'auto':Math.max(8,relX)+'px',
+     right:openLeft?Math.max(8,sr.width-relX-br.width)+'px':'auto',
+     top:openUp?'auto':Math.max(8,relY+br.height+6)+'px',
+     bottom:openUp?Math.max(8,sr.height-relY+6)+'px':'auto',
+   });
+ }
+ setMode(mode){
+   const next=mode==='mini'?'mini':'fullscreen';
+   this.mode=next;
+   if(!this.root||!this.shell)return;
+   this.root.classList.toggle('is-mini',next==='mini');
+   this.root.classList.toggle('is-fullscreen',next==='fullscreen');
+   this.root.setAttribute('aria-modal',next==='fullscreen'?'true':'false');
+   if(next==='fullscreen'){
+     Object.assign(this.shell.style,{left:'',top:'',right:'',bottom:''});
+   }
+   if(this.innerOrb){
+     Object.assign(this.innerOrb.style,{left:'',top:'',right:'',bottom:''});
+   }
+   this.menu?.querySelectorAll('[data-mode]').forEach(btn=>{
+     const active=btn.dataset.mode===next;
+     btn.classList.toggle('is-active',active);
+     btn.setAttribute('aria-checked',String(active));
+   });
+   this.setMenuOpen(false);
+ }
+ attachInnerControls(shell){
+   const dragBar=document.createElement('div');
+   dragBar.id='csy-st-mini-drag';
+   dragBar.title='拖动小窗位置';
+   dragBar.setAttribute('aria-label','拖动小窗位置');
+   const grip=document.createElement('span');
+   grip.className='csy-st-mini-grip';
+   dragBar.append(grip);
+   let winStart=null;
+   dragBar.addEventListener('pointerdown',e=>{
+     if(this.mode!=='mini'||!e.isPrimary||e.button!==0)return;
+     const r=shell.getBoundingClientRect();
+     winStart={x:e.clientX,y:e.clientY,left:r.left,top:r.top};
+     dragBar.setPointerCapture?.(e.pointerId);
+   });
+   dragBar.addEventListener('pointermove',e=>{
+     if(!winStart)return;
+     const dx=e.clientX-winStart.x, dy=e.clientY-winStart.y;
+     const maxX=Math.max(0,innerWidth-shell.offsetWidth), maxY=Math.max(0,innerHeight-shell.offsetHeight);
+     Object.assign(shell.style,{right:'auto',bottom:'auto',left:Math.min(Math.max(winStart.left+dx,0),maxX)+'px',top:Math.min(Math.max(winStart.top+dy,0),maxY)+'px'});
+   });
+   for(const evt of ['pointerup','pointercancel'])dragBar.addEventListener(evt,()=>{winStart=null;});
+
+   const innerOrb=this.innerOrb=document.createElement('button');
+   innerOrb.id='csy-st-inner-orb';
+   innerOrb.type='button';
+   innerOrb.title='小手机悬浮菜单';
+   innerOrb.setAttribute('aria-label','小手机悬浮菜单');
+   innerOrb.setAttribute('aria-haspopup','menu');
+   innerOrb.setAttribute('aria-expanded','false');
+   const img=document.createElement('img');
+   img.src=butterfly.href;img.alt='';img.draggable=false;
+   innerOrb.append(img);
+
+   let orbStart=null, orbDragged=false;
+   innerOrb.addEventListener('pointerdown',e=>{
+     if(!e.isPrimary||e.button!==0)return;
+     const sr=shell.getBoundingClientRect(), br=innerOrb.getBoundingClientRect();
+     orbStart={x:e.clientX,y:e.clientY,left:br.left-sr.left,top:br.top-sr.top};
+     orbDragged=false;
+     innerOrb.setPointerCapture?.(e.pointerId);
+   });
+   innerOrb.addEventListener('pointermove',e=>{
+     if(!orbStart)return;
+     const dx=e.clientX-orbStart.x, dy=e.clientY-orbStart.y;
+     if(Math.hypot(dx,dy)<6&&!orbDragged)return;
+     orbDragged=true;
+     this.setMenuOpen(false);
+     const maxX=Math.max(0,shell.clientWidth-innerOrb.offsetWidth), maxY=Math.max(0,shell.clientHeight-innerOrb.offsetHeight);
+     Object.assign(innerOrb.style,{right:'auto',bottom:'auto',left:Math.min(Math.max(orbStart.left+dx,4),Math.max(4,maxX-4))+'px',top:Math.min(Math.max(orbStart.top+dy,4),Math.max(4,maxY-4))+'px'});
+   });
+   for(const evt of ['pointerup','pointercancel'])innerOrb.addEventListener(evt,()=>{orbStart=null;});
+   innerOrb.addEventListener('click',e=>{
+     e.stopPropagation();
+     if(!orbDragged)this.setMenuOpen(this.menu.hidden);
+     orbDragged=false;
+   });
+
+   const menu=this.menu=document.createElement('div');
+   menu.id='csy-st-inner-menu';
+   menu.setAttribute('role','menu');
+   menu.hidden=true;
+
+   const mkItem=(label,attrs,onClick)=>{
+     const b=document.createElement('button');
+     b.type='button';
+     b.className='csy-st-inner-menu-item';
+     b.textContent=label;
+     for(const [k,v] of Object.entries(attrs))b.setAttribute(k,v);
+     b.addEventListener('click',e=>{e.stopPropagation();onClick();});
+     return b;
+   };
+   menu.append(
+     mkItem('小窗小手机',{role:'menuitemradio','data-mode':'mini','aria-checked':'false'},()=>this.setMode('mini')),
+     mkItem('全屏小手机',{role:'menuitemradio','data-mode':'fullscreen','aria-checked':'true'},()=>this.setMode('fullscreen')),
+     mkItem('关闭小手机回到酒馆',{role:'menuitem','data-action':'close'},()=>this.close()),
+   );
+
+   shell.append(dragBar,this.frame,innerOrb,menu);
+ }
  async open(){
    this.c.observeHost();const key=this.c.assertScope();if(!this.accountOK())throw Error('酒馆账户已切换，请刷新页面。');if(this.isOpen&&this.key===key)return;
    this.close(false);const seq=++this.seq;this.key=key;this.isOpen=true;const names=await scopeNames(this.account,key);if(seq!==this.seq)return;this.c.assertScope(key);
-   const root=this.root=document.createElement('div');root.id='csy-st-original';root.setAttribute('role','dialog');root.setAttribute('aria-label','CSY 小手机');root.setAttribute('aria-modal','true');
+   const root=this.root=document.createElement('div');root.id='csy-st-original';root.setAttribute('role','dialog');root.setAttribute('aria-label','CSY 小手机');
+   const shell=this.shell=document.createElement('div');shell.id='csy-st-original-shell';
    const frame=this.frame=document.createElement('iframe');frame.title='CSY-OS';frame.id='csy-st-original-frame';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-downloads allow-modals');frame.referrerPolicy='no-referrer';frame.allow='autoplay';
    const abort=this.abort=new AbortController();const alive=()=>{try{return this.accountOK()&&this.seq===seq&&this.isOpen&&frame.isConnected&&frame.contentWindow.location.href===entry&&this.c.assertScope(key)===key;}catch{return false;}};
    const guard=()=>{if(!alive())throw new DOMException('酒馆会话已切换','AbortError');};
    frame.__csyStEnvironment=Object.freeze({names,alive,signal:abort.signal,...hostData(key,guard),close:()=>{if(alive())this.close();}});
-   root.addEventListener('click',e=>{if(e.target===root)this.close();});root.append(frame);frame.src=entry;document.body.append(root);this.orb.hidden=true;frame.focus();
+   root.addEventListener('click',e=>{if(this.menu&&!this.menu.hidden&&!this.menu.contains(e.target)&&e.target!==this.innerOrb){this.setMenuOpen(false);return;}if(e.target===root&&this.mode==='fullscreen')this.close();});
+   this.attachInnerControls(shell);
+   root.append(shell);
+   this.setMode(this.mode||'fullscreen');
+   frame.src=entry;document.body.append(root);this.orb.hidden=true;frame.focus();
    this.poll=setInterval(()=>{try{this.c.observeHost();if(!this.accountOK())this.close();}catch{this.close();}},750);
  }
- close(focus=true){this.seq++;this.isOpen=false;this.key='';this.abort?.abort();clearInterval(this.poll);if(this.frame)delete this.frame.__csyStEnvironment;this.root?.remove();this.frame=null;this.root=null;if(this.orb){this.orb.hidden=false;if(focus)this.orb.focus({preventScroll:true});}}
+ close(focus=true){this.seq++;this.isOpen=false;this.key='';this.abort?.abort();clearInterval(this.poll);if(this.frame)delete this.frame.__csyStEnvironment;this.root?.remove();this.frame=null;this.shell=null;this.innerOrb=null;this.menu=null;this.root=null;if(this.orb){this.orb.hidden=false;if(focus)this.orb.focus({preventScroll:true});}}
  destroy(){this.stop?.();this.close(false);this.orb?.remove();window.removeEventListener('keydown',this.onKey);}
 }
