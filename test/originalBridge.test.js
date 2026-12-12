@@ -249,13 +249,17 @@ test('OriginalPhoneUI inner butterfly menu switches mini/fullscreen without relo
         assert.equal(fullBtn.textContent, '全屏小手机');
         assert.equal(closeBtn.textContent, '关闭小手机回到酒馆');
 
-        // Switch to mini window without recreating/reloading iframe
+        // Switch to mini window without recreating/reloading iframe, and keep 390x844 proportional scale
         miniBtn.click();
         assert.equal(root.classList.contains('is-mini'), true);
         assert.equal(root.classList.contains('is-fullscreen'), false);
         assert.equal(root.getAttribute('aria-modal'), 'false');
         assert.equal(menu.hidden, true);
         assert.equal(document.querySelector('#csy-st-original-frame'), frameBefore);
+        const shell = document.querySelector('#csy-st-original-shell');
+        const miniScale = Number(shell.style.getPropertyValue('--csy-mini-scale'));
+        assert.ok(miniScale >= 0.5 && miniScale <= 0.82, `expected proportional mini scale, got ${miniScale}`);
+        assert.ok(shell.style.width.endsWith('px') && shell.style.height.endsWith('px'));
 
         // Switch back to fullscreen without recreating/reloading iframe
         innerOrb.click();
@@ -263,6 +267,7 @@ test('OriginalPhoneUI inner butterfly menu switches mini/fullscreen without relo
         assert.equal(root.classList.contains('is-fullscreen'), true);
         assert.equal(root.classList.contains('is-mini'), false);
         assert.equal(root.getAttribute('aria-modal'), 'true');
+        assert.equal(shell.style.getPropertyValue('--csy-mini-scale'), '');
         assert.equal(document.querySelector('#csy-st-original-frame'), frameBefore);
 
         // Close phone and return to Tavern

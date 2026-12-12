@@ -11,18 +11,20 @@
 #csy-st-original-shell { position:relative; display:flex; flex-direction:column; width:min(100vw,430px); width:min(100dvw,430px); height:min(100vh,932px); height:min(100dvh,932px); box-sizing:border-box; overflow:hidden; background:#fdf9fb; }
 @media(max-width:620px){#csy-st-original.is-fullscreen #csy-st-original-shell{width:100vw;width:100dvw;height:100vh;height:100dvh;}}
 
-#csy-st-original.is-mini #csy-st-original-shell { position:fixed; pointer-events:auto; right:max(12px,env(safe-area-inset-right)); top:max(64px,env(safe-area-inset-top)); width:min(76vw,310px); width:min(76dvw,310px); height:min(62vh,540px); height:min(62dvh,540px); border-radius:22px; box-shadow:0 18px 44px rgb(15 23 42 / .38), 0 0 0 1px rgb(255 255 255 / .36); }
-@media(min-width:621px){#csy-st-original.is-mini #csy-st-original-shell{width:356px;height:min(74vh,640px);height:min(74dvh,640px);}}
+/* In mini-window mode, keep the internal iframe at its native 390x844 phone resolution and scale proportionally so widgets never squash or collide */
+#csy-st-original.is-mini #csy-st-original-shell { position:fixed; pointer-events:auto; right:max(12px,env(safe-area-inset-right)); top:max(56px,env(safe-area-inset-top)); width:280px; height:606px; border-radius:32px; box-shadow:0 24px 60px rgb(15 23 42 / .44), 0 0 0 1.5px rgb(255 255 255 / .58); }
 
-#csy-st-mini-drag { display:none; flex:0 0 22px; align-items:center; justify-content:center; cursor:grab; touch-action:none; user-select:none; background:linear-gradient(180deg,rgb(255 255 255 / .92),rgb(248 250 252 / .86)); border-bottom:1px solid rgb(15 23 42 / .08); }
+#csy-st-mini-drag { display:none; position:absolute; top:0; left:0; right:0; height:24px; z-index:25; align-items:flex-start; justify-content:center; padding-top:5px; box-sizing:border-box; cursor:grab; touch-action:none; user-select:none; background:transparent; }
 #csy-st-mini-drag:active { cursor:grabbing; }
 #csy-st-original.is-mini #csy-st-mini-drag { display:flex; }
-.csy-st-mini-grip { width:36px; height:4px; border-radius:999px; background:rgb(100 116 139 / .42); pointer-events:none; }
+.csy-st-mini-grip { width:36px; height:4px; border-radius:999px; background:rgb(255 255 255 / .72); box-shadow:0 1px 4px rgb(15 23 42 / .30); pointer-events:none; }
 
 #csy-st-original-frame { display:block; flex:1 1 auto; width:100%; height:100%; min-height:0; box-sizing:border-box; border:0; margin:0; padding:0; background:#fdf9fb; color-scheme:normal; }
+#csy-st-original.is-mini #csy-st-original-frame { position:absolute; top:0; left:0; width:390px; height:844px; flex:none; transform:scale(var(--csy-mini-scale, 0.718)); transform-origin:0 0; }
 
 /* Inner floating butterfly button & frosted option menu */
 #csy-st-inner-orb { position:absolute; z-index:30; right:10px; top:56%; width:42px; height:42px; min-width:0; min-height:0; margin:0; padding:0; border:0; border-radius:0; appearance:none; background:transparent; box-shadow:none; cursor:pointer; touch-action:none; user-select:none; -webkit-tap-highlight-color:transparent; filter:drop-shadow(0 4px 10px rgb(15 23 42 / .28)); transition:transform .16s ease, opacity .16s ease; opacity:.92; }
+#csy-st-original.is-mini #csy-st-inner-orb { width:34px; height:34px; right:6px; }
 #csy-st-inner-orb:active { transform:scale(.92); }
 #csy-st-inner-orb img { display:block; width:100%; height:100%; object-fit:contain; pointer-events:none; }
 #csy-st-inner-orb:focus-visible { outline:2px solid #6366f1; outline-offset:2px; border-radius:999px; }
