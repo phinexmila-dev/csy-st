@@ -1,7 +1,7 @@
 import * as db from './db.js';
 import { getSTContext, getActiveCharacterState, getActiveUserPersona, getRecentSTFloors, getActiveWorldInfoEntries } from './stBridge.js';
 import { readBaiBaiOfflineContext } from './baibaiBridge.js';
-import { makeScope } from './phoneController.js';
+import { makeScope, makeThreadScope } from './phoneController.js';
 import { scopeNames, scopedStorage } from './originalStorage.js';
 import { stripChainOfThought } from './originalNetwork.js';
 import { buildEndpointUrl } from './apiClient.js';
@@ -191,7 +191,6 @@ async function readRecentScopedMessages(names, charId, limit = 10) {
 async function writeProactiveMessageToOriginalDb({ names, charCard, content, backendMessageId, timestamp }) {
     if (typeof indexedDB === 'undefined') return false;
     const dbName = names.scope + 'AetherOS_Data';
-    const { n: origDb } = await import('../original/assets/db-B4xun7Xq.js').catch(() => ({ n: null }));
 
     // Open the scoped AetherOS_Data directly so this works even when the phone iframe is closed!
     return new Promise((resolve, reject) => {
@@ -200,10 +199,8 @@ async function writeProactiveMessageToOriginalDb({ names, charCard, content, bac
         req.onsuccess = () => {
             const idb = req.result;
             const stores = ['messages', 'scheduledMessages', 'characters'].filter(s => idb.objectStoreNames.contains(s));
-            if (!stores.includes('messages')) {
+            if (!stores.includes('messages') && !stores.includes('scheduledMessages')) {
                 idb.close();
-                // If the user has never opened the phone in this branch yet, also save to db.js messages
-                // so originalHostBridge.seed() migrates it on first open.
                 resolve(false);
                 return;
             }
@@ -398,6 +395,8 @@ export class FloorProactiveEngine {
 
         this.inFlight = true;
         this.processedFloorKeys.add(floorKey);
+        const abortCtrl = new AbortController();
+        const timeoutTimer = setTimeout(() => abortCtrl.abort(new Error('Proactive API call timeout')), 35_000);
         try {
             // Build offline context using user's selected Tavern Memory Settings
             const sync = settings.sync;
@@ -470,6 +469,7 @@ export class FloorProactiveEngine {
                 headers,
                 credentials: 'omit',
                 redirect: 'error',
+                signal: abortCtrl.signal,
                 body: JSON.stringify({
                     model: llmCfg.model,
                     messages: apiMessages,
@@ -493,15 +493,15 @@ export class FloorProactiveEngine {
                 return { triggered: false, reason: 'scope_changed' };
             }
 
-            const backendMessageId = `csy-st-proactive:${floorKey}`;
+            const rawMsgKey = `proactive:${floorKey}`;
+            const backendMessageId = `csy-st-v1:${rawMsgKey}`;
             const ts = Date.now();
 
             // Also persist into db.js messages store so seed() always includes it even if AetherOS_Data wasn't initialized yet
-            const threadKey = targetChar.id.startsWith('st:npc:')
-                ? JSON.stringify([...JSON.parse(scopeKey), targetChar.id.slice('st:npc:'.length)])
-                : scopeKey;
+            const contactId = targetChar.id.startsWith('st:npc:') ? targetChar.id.slice('st:npc:'.length) : '';
+            const threadKey = makeThreadScope(scopeKey, contactId);
             await db.addMessage(threadKey, {
-                id: backendMessageId,
+                id: rawMsgKey,
                 role: 'assistant',
                 type: 'text',
                 content: cleanReply,
@@ -549,6 +549,7 @@ export class FloorProactiveEngine {
                 floor: lastIdx,
             };
         } finally {
+            clearTimeout(timeoutTimer);
             this.inFlight = false;
         }
     }

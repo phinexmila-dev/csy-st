@@ -2,7 +2,7 @@
 import {installStorage} from './originalStorage.js';
 import {installNetwork} from './originalNetwork.js';
 import {syncOriginalData} from './originalFrameClient.js';
-const env=window.frameElement?.__csyStEnvironment;
+const env=typeof window!=='undefined'?window.frameElement?.__csyStEnvironment:null;
 async function boot(){
  if(!env?.alive())throw Error('请从酒馆的蝴蝶入口打开 CSY 小手机。');
  installStorage(window,env.names);Object.defineProperty(document,'cookie',{get:()=>'',set:()=>{},configurable:true});
@@ -17,4 +17,6 @@ async function boot(){
  // Explicit close is handled via the inner floating butterfly menu or Escape key (no accidental swipe-down exit).
  const data=await env.seed();const visible=new Set([...data.cards,...data.groups].map(x=>x.id));window.__csyStVisible=x=>x.id!=='preset-sully-v2'&&(!x.id.startsWith('st:')||visible.has(x.id));if(!env.alive())return;const {n:db}=await import('../original/assets/db-B4xun7Xq.js');await syncOriginalData(db,data,localStorage);if(!env.alive())return;await import('../original/assets/index-WxTN4I5u.js');
 }
-boot().catch(e=>{const root=document.getElementById('root');if(!root)return;root.textContent='小手机未能启动：'+(e.message||'未知错误');const back=document.createElement('button');back.textContent='返回酒馆';back.onclick=()=>env?.close();root.append(back);console.error('[csy-st]',e);});
+if(typeof window!=='undefined'&&typeof document!=='undefined'){
+ boot().catch(e=>{const root=document.getElementById('root');if(!root)return;root.textContent='小手机未能启动：'+(e.message||'未知错误');const back=document.createElement('button');back.textContent='返回酒馆';back.onclick=()=>env?.close();root.append(back);console.error('[csy-st]',e);});
+}
