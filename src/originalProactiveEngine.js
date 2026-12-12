@@ -395,8 +395,6 @@ export class FloorProactiveEngine {
 
         this.inFlight = true;
         this.processedFloorKeys.add(floorKey);
-        const abortCtrl = new AbortController();
-        const timeoutTimer = setTimeout(() => abortCtrl.abort(new Error('Proactive API call timeout')), 35_000);
         try {
             // Build offline context using user's selected Tavern Memory Settings
             const sync = settings.sync;
@@ -469,7 +467,6 @@ export class FloorProactiveEngine {
                 headers,
                 credentials: 'omit',
                 redirect: 'error',
-                signal: abortCtrl.signal,
                 body: JSON.stringify({
                     model: llmCfg.model,
                     messages: apiMessages,
@@ -549,7 +546,6 @@ export class FloorProactiveEngine {
                 floor: lastIdx,
             };
         } finally {
-            clearTimeout(timeoutTimer);
             this.inFlight = false;
         }
     }

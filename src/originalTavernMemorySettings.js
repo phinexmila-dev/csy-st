@@ -58,7 +58,7 @@ export default function TavernMemorySettings() {
             setErrorText('检测到浏览器缓存了旧版扩展脚本，请彻底刷新酒馆页面后再重新打开小手机。');
             return () => { active = false; };
         }
-        withTimeout(Promise.resolve().then(() => api.get()), 4000, '读取酒馆联动状态超时，请返回重试或刷新酒馆页面。')
+        Promise.resolve().then(() => api.get())
             .then(res => {
                 if (!active) return;
                 if (!res || typeof res !== 'object') {
@@ -84,7 +84,7 @@ export default function TavernMemorySettings() {
         setSaving(true);
         setNotice('');
         try {
-            const next = await withTimeout(Promise.resolve().then(() => api.save(patch)), 4000, '保存超时，请重试');
+            const next = await Promise.resolve().then(() => api.save(patch));
             if (next && typeof next === 'object') setData(next);
             setNotice('已保存');
         } catch (err) {

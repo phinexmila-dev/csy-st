@@ -46,7 +46,7 @@ export default function TavernAgentSettings() {
             setErrorText('检测到浏览器缓存了旧版扩展脚本，请刷新酒馆页面后再打开小手机。');
             return () => { active = false; };
         }
-        withTimeout(Promise.resolve().then(() => api.get()), 4000, '读取自律代理设置超时，请重试。')
+        Promise.resolve().then(() => api.get())
             .then(res => {
                 if (active && res && typeof res === 'object') setData(res);
             })
@@ -64,7 +64,7 @@ export default function TavernAgentSettings() {
         setSaving(true);
         setNotice('');
         try {
-            const next = await withTimeout(Promise.resolve().then(() => api.save(patch)), 4000, '保存超时');
+            const next = await Promise.resolve().then(() => api.save(patch));
             if (next && typeof next === 'object') setData(next);
             setNotice('已保存');
         } catch (err) {
