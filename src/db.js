@@ -64,6 +64,18 @@ export const DEFAULT_SETTINGS = {
         onlineContextCount: 30,
         onlineMemoryRecallCount: 6,
     },
+    autonomy: {
+        enabled: true,
+        triggerOnFloorRendered: true,
+        mode: 'always', // 'always' (每层必联系) | 'strategy' (按冷却/每日上限/概率/未回复容忍策略)
+        cooldownMinutes: 0,
+        dailyLimit: 20,
+        triggerProbability: 100,
+        maxUnrepliedCount: 5,
+        preferSubApi: false,
+        allowedCharMap: {},
+        runtimeStatsByScope: {},
+    },
     behavior: {
         autoReplyOnSend: false,
         enableInnerVoice: true,

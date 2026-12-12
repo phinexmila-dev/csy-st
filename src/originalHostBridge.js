@@ -2,6 +2,7 @@ import * as db from './db.js';
 import { getActiveCharacterState, getActiveUserPersona, getRecentSTFloors, getActiveWorldInfoEntries, getSTRegexScripts, getHiddenSTFloors, getSTContext } from './stBridge.js';
 import { makeThreadScope } from './phoneController.js';
 import { readBaiBaiOfflineContext } from './baibaiBridge.js';
+import { getAutonomyCharactersForScope } from './originalProactiveEngine.js';
 const bounded=(s,n)=>String(s??'').slice(0,n);
 // This object is exposed only to the pinned local document. We never use cross-origin postMessage or forward ST credentials.
 export function hostData(scope,guard){
@@ -146,5 +147,55 @@ export function hostData(scope,guard){
     await db.saveSettings({sync:nextSync});
     return getMemorySettings();
  }
- return {seed,context,stripCot:()=>stripCotEnabled,getMemorySettings,saveMemorySettings,memoryLabel:()=>cachedOfflineSource==='st_native'?'酒馆楼层':'柏宝书'};
+ async function getAgentSettings(){
+    guard();
+    const [s,characters]=await Promise.all([db.getSettings(),getAutonomyCharactersForScope(scope)]);
+    guard();
+    const auto=s.autonomy||db.DEFAULT_SETTINGS.autonomy;
+    const stats=auto.runtimeStatsByScope&&typeof auto.runtimeStatsByScope==='object'?auto.runtimeStatsByScope:{};
+    const enrichedChars=characters.map(c=>{
+        const st=stats[`${scope}::${c.id}`]||null;
+        return {
+            id:c.id,
+            name:c.name,
+            avatar:c.avatar,
+            enabled:Boolean(c.enabled),
+            todayCount:st?.todayCount||0,
+            lastAt:st?.lastAt||0,
+            lastPreview:st?.lastPreview||'',
+        };
+    });
+    return {
+        enabled:auto.enabled!==false,
+        triggerOnFloorRendered:auto.triggerOnFloorRendered!==false,
+        mode:auto.mode==='strategy'?'strategy':'always',
+        cooldownMinutes:Math.max(0,Number(auto.cooldownMinutes??0)),
+        dailyLimit:Math.max(1,Number(auto.dailyLimit??20)),
+        triggerProbability:Math.min(100,Math.max(1,Number(auto.triggerProbability??100))),
+        maxUnrepliedCount:Math.max(1,Number(auto.maxUnrepliedCount??5)),
+        preferSubApi:Boolean(auto.preferSubApi),
+        characters:enrichedChars,
+    };
+ }
+ async function saveAgentSettings(patch={}){
+    guard();
+    const current=await db.getSettings();guard();
+    const nextAuto={...(current.autonomy||db.DEFAULT_SETTINGS.autonomy)};
+    if(typeof patch.enabled==='boolean')nextAuto.enabled=patch.enabled;
+    if(typeof patch.triggerOnFloorRendered==='boolean')nextAuto.triggerOnFloorRendered=patch.triggerOnFloorRendered;
+    if(patch.mode==='always'||patch.mode==='strategy')nextAuto.mode=patch.mode;
+    if(patch.cooldownMinutes!==undefined)nextAuto.cooldownMinutes=Math.max(0,Math.floor(Number(patch.cooldownMinutes)||0));
+    if(patch.dailyLimit!==undefined)nextAuto.dailyLimit=Math.max(1,Math.floor(Number(patch.dailyLimit)||1));
+    if(patch.triggerProbability!==undefined)nextAuto.triggerProbability=Math.min(100,Math.max(1,Math.floor(Number(patch.triggerProbability)||100)));
+    if(patch.maxUnrepliedCount!==undefined)nextAuto.maxUnrepliedCount=Math.max(1,Math.floor(Number(patch.maxUnrepliedCount)||1));
+    if(typeof patch.preferSubApi==='boolean')nextAuto.preferSubApi=patch.preferSubApi;
+    if(patch.toggleChar&&typeof patch.toggleChar.id==='string'){
+        const map=nextAuto.allowedCharMap&&typeof nextAuto.allowedCharMap==='object'?{...nextAuto.allowedCharMap}:{};
+        map[`${scope}::${patch.toggleChar.id}`]=Boolean(patch.toggleChar.enabled);
+        nextAuto.allowedCharMap=map;
+    }
+    await db.saveSettings({autonomy:nextAuto});
+    return getAgentSettings();
+ }
+ return {seed,context,stripCot:()=>stripCotEnabled,getMemorySettings,saveMemorySettings,getAgentSettings,saveAgentSettings,memoryLabel:()=>cachedOfflineSource==='st_native'?'酒馆楼层':'柏宝书'};
 }

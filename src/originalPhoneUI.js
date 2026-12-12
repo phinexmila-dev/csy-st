@@ -1,15 +1,15 @@
 import {scopeNames} from './originalStorage.js';
 import {hostData} from './originalHostBridge.js';
-const entryUrl=new URL('../original/index.html?v=11',import.meta.url);
+const entryUrl=new URL('../original/index.html?v=12',import.meta.url);
 const entry=entryUrl.href;
 const butterfly=new URL('../original/assets/chuanjian/home-entry-butterfly.png',import.meta.url);
 const MINI_ASPECT=1.85;
 const MINI_BASE_W=390;
 const MINI_BASE_H=Math.round(MINI_BASE_W*MINI_ASPECT); // 722
 export class OriginalPhoneUI {
- constructor(controller,{account,isAccountCurrent=()=>true}){this.c=controller;this.account=account;this.accountOK=isAccountCurrent;this.seq=0;this.isOpen=false;this.mode='fullscreen';this.miniDragged=false;this.userMiniW=null;}
+ constructor(controller,{account,isAccountCurrent=()=>true}){this.c=controller;this.account=account;this.accountOK=isAccountCurrent;this.seq=0;this.isOpen=false;this.mode='fullscreen';this.miniDragged=false;this.userMiniW=null;this.unreadCount=0;}
  mount(){
-   const orb=this.orb=document.createElement('button');orb.id='csy-st-orb';orb.type='button';orb.title='打开 CSY 小手机';orb.setAttribute('aria-label',orb.title);const img=document.createElement('img');img.src=butterfly.href;img.alt='';img.draggable=false;orb.append(img);document.body.append(orb);
+   const orb=this.orb=document.createElement('button');orb.id='csy-st-orb';orb.type='button';orb.title='打开 CSY 小手机';orb.setAttribute('aria-label',orb.title);const img=document.createElement('img');img.src=butterfly.href;img.alt='';img.draggable=false;const badge=this.badge=document.createElement('span');badge.id='csy-st-orb-badge';badge.hidden=true;orb.append(img,badge);document.body.append(orb);
    let start=null,dragged=false;orb.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;const r=orb.getBoundingClientRect();start={x:e.clientX,y:e.clientY,left:r.left,top:r.top};dragged=false;orb.setPointerCapture?.(e.pointerId);});
    orb.addEventListener('pointermove',e=>{if(!start)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.hypot(dx,dy)<6&&!dragged)return;dragged=true;Object.assign(orb.style,{right:'auto',bottom:'auto',left:Math.min(Math.max(start.left+dx,0),Math.max(0,innerWidth-orb.offsetWidth))+'px',top:Math.min(Math.max(start.top+dy,0),Math.max(0,innerHeight-orb.offsetHeight))+'px'});});for(const evt of ['pointerup','pointercancel'])orb.addEventListener(evt,()=>{start=null;});
    orb.addEventListener('click',()=>{if(!dragged)this.open().catch(err=>this.error(err));dragged=false;});
@@ -24,6 +24,29 @@ export class OriginalPhoneUI {
    this.onResize=()=>{if(this.isOpen&&this.mode==='mini')this.applyMiniGeometry();};window.addEventListener('resize',this.onResize);
  }
  error(e){if(globalThis.toastr)globalThis.toastr.error(e.message,'CSY 小手机');else console.warn('[csy-st]',e.message);}
+ setUnread(count){
+   this.unreadCount=Math.max(0,Number(count)||0);
+   if(!this.badge)return;
+   if(this.unreadCount>0){
+     this.badge.textContent=this.unreadCount>99?'99+':String(this.unreadCount);
+     this.badge.hidden=false;
+   }else{
+     this.badge.textContent='';
+     this.badge.hidden=true;
+   }
+ }
+ notifyProactiveMessage({charName='',content=''}={}){
+   if(this.isOpen&&this.frame?.contentWindow){
+     try{
+       this.frame.contentWindow.dispatchEvent(new Event('focus'));
+       this.frame.contentWindow.dispatchEvent(new Event('online'));
+     }catch{}
+   }else{
+     this.setUnread(this.unreadCount+1);
+     const preview=String(content||'').slice(0,42);
+     globalThis.toastr?.info?.(preview?`${charName}：${preview}`:`${charName} 发来一条新消息`,'CSY 小手机');
+   }
+ }
  setMenuOpen(open){
    if(!this.menu||!this.innerOrb)return;
    const next=Boolean(open);
@@ -241,6 +264,7 @@ export class OriginalPhoneUI {
    this.attachInnerControls(shell);
    root.append(shell);
    this.setMode(this.mode||'fullscreen');
+   this.setUnread(0);
    frame.src=entry;document.body.append(root);this.orb.hidden=true;frame.focus();
    this.poll=setInterval(()=>{
      try{

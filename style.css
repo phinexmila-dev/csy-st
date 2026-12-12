@@ -3,6 +3,8 @@
 #csy-st-orb { position:fixed; z-index:209000; right:max(10px,env(safe-area-inset-right)); top:calc(100vh - 180px); top:calc(100dvh - 180px); width:54px; height:54px; min-width:0; min-height:0; margin:0; padding:0; border:0; border-radius:0; appearance:none; background:transparent; box-shadow:none; cursor:pointer; touch-action:none; user-select:none; -webkit-tap-highlight-color:transparent; }
 #csy-st-orb[hidden] { display:none !important; }
 #csy-st-orb img { display:block; width:100%; height:100%; object-fit:contain; pointer-events:none; }
+#csy-st-orb-badge { position:absolute; top:0; right:0; min-width:18px; height:18px; padding:0 5px; border-radius:999px; background:#ef4444; color:#fff; font-size:11px; font-weight:700; line-height:18px; text-align:center; box-shadow:0 2px 6px rgb(15 23 42 / .35); pointer-events:none; }
+#csy-st-orb-badge[hidden] { display:none !important; }
 #csy-st-orb:focus-visible { outline:2px solid currentColor; outline-offset:2px; }
 
 #csy-st-original { position:fixed; z-index:2147482000; top:0; left:0; width:100vw; width:100dvw; height:100vh; height:100dvh; display:grid; place-items:center; margin:0; padding:0; background:rgb(12 16 24 / .60); overscroll-behavior:contain; }

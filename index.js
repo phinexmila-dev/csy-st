@@ -1,6 +1,7 @@
 import {PhoneController} from './src/phoneController.js';
 import {OriginalPhoneUI} from './src/originalPhoneUI.js';
 import {makeHostOptions} from './src/originalHostOptions.js';
+import {FloorProactiveEngine} from './src/originalProactiveEngine.js';
 import {bindAccount} from './src/db.js';
 import {getSTContext,primeSTReadOnlyModules,subscribeSTEvents} from './src/stBridge.js';
 let live=null,started=null,generation=0;
@@ -12,9 +13,10 @@ async function resolveUser(host){
 async function start(token){
  const [host]=await Promise.all([import('/scripts/user.js').catch(()=>null),primeSTReadOnlyModules()]);const account=await resolveUser(host);if(token!==generation)return;bindAccount(account);
  const c=new PhoneController();const ui=new OriginalPhoneUI(c,{account,isAccountCurrent:()=>!host?.accountsEnabled||host.currentUser?.handle===account});ui.mount();
+ const proactive=new FloorProactiveEngine({account,ui});
  const options=makeHostOptions(c,ui,bootError);const item=document.createElement('button');item.type='button';item.id='csy-st-menu-item';item.className='list-group-item flex-container flexGap5 interactable';item.textContent='打开 CSY 小手机';item.onclick=()=>ui.open().catch(bootError);
  const attach=()=>{const menu=document.querySelector('#extensionsMenu');if(menu&&!item.isConnected)menu.append(item);const settings=document.querySelector('#extensions_settings2, #extensions_settings');if(settings&&!options.isConnected)settings.append(options);};attach();
- const stop=subscribeSTEvents(()=>{attach();c.observeHost();});live=()=>{stop();options.remove();item.remove();ui.destroy();c.destroy();};
+ const stop=subscribeSTEvents(ev=>{attach();c.observeHost();proactive.onSTEvent(ev);});live=()=>{stop();proactive.destroy();options.remove();item.remove();ui.destroy();c.destroy();};
 }
 export function onEnable(){if(!started)started=start(generation).catch(e=>{started=null;bootError(e);});return started;}
 export function onDisable(){generation++;live?.();live=null;started=null;}

@@ -62,7 +62,8 @@ export function patchBridge(file,s){
     );
     s=once(s,'{id:`native`,iconBg:`bg-cyan-100/60 text-cyan-700`,icon:(0,S.jsx)(p,{className:`h-4 w-4`,weight:`duotone`,"aria-hidden":`true`}),title:`原生能力中心`,desc:`权限 · 服务 · 事件队列 · 系统角色`},','');
     s=once(s,'J={api:t.api,tts:t.tts,','J={api:t.api,tavern_memory:globalThis.__csyStMemorySettings?.label?.()||`柏宝书`,tts:t.tts,');
-    s=once(s,',realtime:b.lazy(()=>t(()=>import(`./realtime-S0TgWa2P.js`',',tavern_memory:b.lazy(()=>import(`../../src/originalTavernMemorySettings.js?v=5`)),realtime:b.lazy(()=>t(()=>import(`./realtime-S0TgWa2P.js`');
+    s=once(s,',realtime:b.lazy(()=>t(()=>import(`./realtime-S0TgWa2P.js`',',tavern_memory:b.lazy(()=>import(`../../src/originalTavernMemorySettings.js?v=12`)),realtime:b.lazy(()=>t(()=>import(`./realtime-S0TgWa2P.js`');
+    s=once(s,',agent:b.lazy(()=>t(()=>import(`./AgentSettings-C8d6VGgf.js`),__vite__mapDeps([71,1,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32])))',',agent:b.lazy(()=>import(`../../src/originalAgentSettings.js?v=12`))');
     s=once(s,',native:b.lazy(()=>t(()=>import(`./NativeRuntimeSettings-BQ-gf1W4.js`),__vite__mapDeps([73,1,5,74,36,29,75,76,43,32,77,78,28])))','');
     s=once(s,'subapi:`副 API 配置`,realtime:`实时感知`','subapi:`副 API 配置`,tavern_memory:`酒馆记忆设置`,realtime:`实时感知`');
     s=once(s,',native:`原生能力中心`','');
