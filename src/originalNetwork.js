@@ -181,18 +181,23 @@ export function createStreamingTagFilter({emitThinking=false}={}){
        continue;
      }
      // Fallback for reverse proxies that drop the opening <think> and only emit </think>
-     if(!emittedNormal&&!orphanChecked){
-       const cm=COT_CLOSE_TAG_RE.exec(pending);
-       if(cm){
+     const cm=COT_CLOSE_TAG_RE.exec(pending);
+     if(cm){
+       if(!emittedNormal&&!orphanChecked){
          if(emitThinking)thinkOut+=pending.slice(0,cm.index);
          pending=pending.slice(cm.index+cm[0].length).replace(/^\s+/,'');
          orphanChecked=true;
          continue;
        }
-       // If a partial closing tag or early un-tagged thought is still arriving, hold briefly up to ORPHAN_PROBE_LIMIT
-       if(pending.length<ORPHAN_PROBE_LIMIT&&pending.includes('</')){
-         break;
-       }
+       // Even if earlier chunks already flushed, never leak a raw stray </think> tag into the bubble
+       const before=pending.slice(0,cm.index);
+       if(before){out+=before;emittedNormal=true;}
+       pending=pending.slice(cm.index+cm[0].length);
+       orphanChecked=true;
+       continue;
+     }
+     if(!emittedNormal&&!orphanChecked&&pending.length<ORPHAN_PROBE_LIMIT&&pending.includes('</')){
+       break;
      }
      // Hold back a potential partial opening/closing tag at the tail (e.g. "<thi" or "</thi")
      const lt=pending.lastIndexOf('<');
@@ -233,7 +238,7 @@ export function createStreamingTagFilter({emitThinking=false}={}){
 }
 
 function filterSseResponse(res,w,{stripCot=true}={}){
- if(!res.body||typeof w.TransformStream!=='function')return res;
+ if(!res.body||typeof res.body.getReader!=='function'||typeof w.ReadableStream!=='function')return res;
  const dec=new TextDecoder(), enc=new TextEncoder();
  const emitThinking=!stripCot;
  const tagFilter=createStreamingTagFilter({emitThinking});
@@ -336,21 +341,34 @@ function filterSseResponse(res,w,{stripCot=true}={}){
      return line;
    }
  };
- const ts=new w.TransformStream({
-   transform(chunk,controller){
-     lineBuf+=dec.decode(chunk,{stream:true});
-     const lines=lineBuf.split('\n');
-     lineBuf=lines.pop()??'';
-     if(lines.length)controller.enqueue(enc.encode(lines.map(processLine).join('\n')+'\n'));
+ // Use getReader() + iframe-realm ReadableStream instead of cross-realm pipeThrough(TransformStream)
+ // so responses delegated from parent.fetch (e.g. 4A script) work reliably across all mobile WebViews.
+ const reader=res.body.getReader();
+ const stream=new w.ReadableStream({
+   async pull(controller){
+     try{
+       const {done,value}=await reader.read();
+       if(done){
+         lineBuf+=dec.decode();
+         if(lineBuf)controller.enqueue(enc.encode(processLine(lineBuf)));
+         controller.close();
+         return;
+       }
+       lineBuf+=dec.decode(value,{stream:true});
+       const lines=lineBuf.split('\n');
+       lineBuf=lines.pop()??'';
+       if(lines.length)controller.enqueue(enc.encode(lines.map(processLine).join('\n')+'\n'));
+     }catch(err){
+       controller.error(err);
+     }
    },
-   flush(controller){
-     lineBuf+=dec.decode();
-     if(lineBuf)controller.enqueue(enc.encode(processLine(lineBuf)));
+   cancel(reason){
+     return reader.cancel(reason).catch(()=>{});
    },
  });
  const headers=new w.Headers(res.headers);
  headers.delete('content-length');
- return new w.Response(res.body.pipeThrough(ts),{status:res.status,statusText:res.statusText,headers});
+ return new w.Response(stream,{status:res.status,statusText:res.statusText,headers});
 }
 
 function resolveHostFetch(w){

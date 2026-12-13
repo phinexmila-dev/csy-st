@@ -18,7 +18,7 @@ export class OriginalPhoneUI {
    this.stop=this.c.subscribe(()=>{
      if(!this.isOpen)return;
      const nextKey=this.c.state.scopeKey;
-     if(!this.accountOK()||(nextKey&&nextKey!==this.key))this.close();
+     if(!this.accountOK()||(nextKey&&nextKey!==this.key))this.close(false);
    });
    this.onKey=e=>{if(this.isOpen&&!this.isBackground&&e.key==='Escape'){e.preventDefault();if(this.menu&&!this.menu.hidden)this.setMenuOpen(false);else this.close();}};window.addEventListener('keydown',this.onKey);
    this.onResize=()=>{if(this.isOpen&&!this.isBackground&&this.mode==='mini')this.applyMiniGeometry();};window.addEventListener('resize',this.onResize);
@@ -58,6 +58,9 @@ export class OriginalPhoneUI {
    this.setMenuOpen(false);
    this.root.classList.toggle('is-background',next);
    if(next){
+     try{
+       if(this.root.contains(document.activeElement))document.activeElement?.blur?.();
+     }catch{}
      this.root.setAttribute('aria-hidden','true');
      if(this.orb){
        this.orb.hidden=false;

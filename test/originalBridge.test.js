@@ -657,3 +657,55 @@ test('installNetwork delegates provider JSON requests through parent.fetch with 
     assert.equal(hostCalls[0].init.headers['content-type'], 'application/json');
     assert.equal(json.choices[0].message.content, 'host-intercepted-ok');
 });
+
+test('installNetwork streams SSE from parent.fetch via ReadableStream without cross-realm pipeThrough and strips stray </think>', async () => {
+    const store = memStorage();
+    store.setItem('os_api_config', JSON.stringify({ baseUrl: 'https://sse.example.invalid/v1', model: 'gemini-think' }));
+
+    const enc = new TextEncoder();
+    const fakeParent = {
+        fetch: async () => {
+            const chunks = [
+                'data: {"choices":[{"delta":{"content":"先想一下"}}]}\n',
+                'data: {"choices":[{"delta":{"content":"</think>你好呀"}}]}\n',
+                'data: [DONE]\n',
+            ];
+            const body = new ReadableStream({
+                start(controller) {
+                    for (const c of chunks) controller.enqueue(enc.encode(c));
+                    controller.close();
+                },
+            });
+            return new Response(body, { status: 200, headers: { 'content-type': 'text/event-stream' } });
+        },
+    };
+    const fakeWindow = {
+        parent: fakeParent,
+        location: { href: 'http://127.0.0.1:8000/scripts/extensions/third-party/csy-st/original/index.html' },
+        localStorage: store,
+        document: { querySelectorAll: () => [] },
+        navigator: {},
+        Request,
+        Response,
+        Headers,
+        AbortSignal,
+        ReadableStream,
+        fetch: async () => { throw new Error('iframe fetch should not be called'); },
+    };
+
+    installNetwork(fakeWindow, {
+        alive: () => true,
+        tag: '',
+        context: async () => '',
+        stripCot: () => true,
+    });
+
+    const res = await fakeWindow.fetch('https://sse.example.invalid/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ model: 'gemini-think', stream: true, messages: [{ role: 'user', content: 'hi' }] }),
+    });
+    const text = await res.text();
+    assert.ok(!text.includes('</think>'), `stray </think> leaked in SSE: ${text}`);
+    assert.ok(text.includes('你好呀'));
+});

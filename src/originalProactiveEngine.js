@@ -361,11 +361,15 @@ export class FloorProactiveEngine {
         this.randomFn = randomFn;
         this.processedFloorKeys = new Set();
         this.inFlight = false;
+        this.pendingRecheck = false;
         this.debounceTimer = null;
+        this.recheckTimer = null;
     }
 
     destroy() {
         clearTimeout(this.debounceTimer);
+        clearTimeout(this.recheckTimer);
+        this.pendingRecheck = false;
     }
 
     onSTEvent(ev) {
@@ -388,7 +392,10 @@ export class FloorProactiveEngine {
     }
 
     async checkAndTriggerLatestFloor({ force = false } = {}) {
-        if (this.inFlight) return [{ triggered: false, reason: 'busy' }];
+        if (this.inFlight) {
+            this.pendingRecheck = true;
+            return [{ triggered: false, reason: 'busy' }];
+        }
         const ctx = getSTContext();
         if (!ctx || !Array.isArray(ctx.chat) || ctx.chat.length === 0) {
             return [{ triggered: false, reason: 'no_chat' }];
@@ -696,6 +703,15 @@ export class FloorProactiveEngine {
             return results.filter(Boolean);
         } finally {
             this.inFlight = false;
+            if (this.pendingRecheck) {
+                this.pendingRecheck = false;
+                clearTimeout(this.recheckTimer);
+                this.recheckTimer = setTimeout(() => {
+                    this.checkAndTriggerLatestFloor().catch(err => {
+                        console.warn('[csy-st] Pending floor proactive recheck failed:', err?.message || err);
+                    });
+                }, 120);
+            }
         }
     }
 }
