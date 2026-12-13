@@ -1,7 +1,7 @@
 // Runs only from original/index.html before the original program and before opening its database.
-import {installStorage} from './originalStorage.js';
-import {installNetwork} from './originalNetwork.js';
-import {syncOriginalData} from './originalFrameClient.js';
+import {installStorage} from './originalStorage.js?v=13';
+import {installNetwork} from './originalNetwork.js?v=13';
+import {syncOriginalData} from './originalFrameClient.js?v=13';
 const env=typeof window!=='undefined'?window.frameElement?.__csyStEnvironment:null;
 async function boot(){
  if(!env?.alive())throw Error('请从酒馆的蝴蝶入口打开 CSY 小手机。');
