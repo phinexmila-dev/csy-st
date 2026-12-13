@@ -38,22 +38,26 @@ export async function resolvePhoneLlmConfig({ account, scopeKey, preferSubApi = 
             const scoped = scopedStorage(storage, names, true).facade;
             const rawMain = parseJson(scoped.getItem('os_api_config'));
             if (rawMain?.baseUrl && rawMain?.model) {
+                const rawMaxTokens = Number(rawMain.maxTokens ?? rawMain.max_tokens);
                 mainCfg = {
                     baseUrl: String(rawMain.baseUrl).trim(),
                     apiKey: String(rawMain.apiKey || '').trim(),
                     model: String(rawMain.model).trim(),
                     temperature: Number.isFinite(Number(rawMain.temperature)) ? Number(rawMain.temperature) : 0.82,
+                    maxTokens: Number.isFinite(rawMaxTokens) && rawMaxTokens > 0 ? rawMaxTokens : undefined,
                 };
             }
             const rawSubPool = parseJson(scoped.getItem('os_sub_api_pool'));
             const activePoolItem = Array.isArray(rawSubPool) ? rawSubPool.find(x => x && x.enabled !== false && x.config?.baseUrl && x.config?.model) : null;
             const rawSub = activePoolItem?.config || parseJson(scoped.getItem('os_sub_api_config'));
             if (rawSub?.baseUrl && rawSub?.model) {
+                const rawMaxTokens = Number(rawSub.maxTokens ?? rawSub.max_tokens);
                 subCfg = {
                     baseUrl: String(rawSub.baseUrl).trim(),
                     apiKey: String(rawSub.apiKey || '').trim(),
                     model: String(rawSub.model).trim(),
                     temperature: Number.isFinite(Number(rawSub.temperature)) ? Number(rawSub.temperature) : 0.8,
+                    maxTokens: Number.isFinite(rawMaxTokens) && rawMaxTokens > 0 ? rawMaxTokens : undefined,
                 };
             } else {
                 const sbUrl = scoped.getItem('sub_api_base_url');
@@ -73,19 +77,23 @@ export async function resolvePhoneLlmConfig({ account, scopeKey, preferSubApi = 
     }
 
     if (!mainCfg && settings.mainApi?.baseUrl && settings.mainApi?.model) {
+        const mainMax = Number(settings.mainApi.maxTokens);
         mainCfg = {
             baseUrl: settings.mainApi.baseUrl.trim(),
             apiKey: (settings.mainApi.apiKey || '').trim(),
             model: settings.mainApi.model.trim(),
             temperature: Number(settings.mainApi.temperature ?? 0.82),
+            maxTokens: Number.isFinite(mainMax) && mainMax > 0 ? mainMax : undefined,
         };
     }
     if (!subCfg && settings.subApi?.enabled && settings.subApi?.baseUrl && settings.subApi?.model) {
+        const subMax = Number(settings.subApi.maxTokens);
         subCfg = {
             baseUrl: settings.subApi.baseUrl.trim(),
             apiKey: (settings.subApi.apiKey || '').trim(),
             model: settings.subApi.model.trim(),
             temperature: Number(settings.subApi.temperature ?? 0.8),
+            maxTokens: Number.isFinite(subMax) && subMax > 0 ? subMax : undefined,
         };
     }
 
@@ -462,6 +470,7 @@ export class FloorProactiveEngine {
             const headers = { 'Content-Type': 'application/json' };
             if (llmCfg.apiKey) headers.Authorization = `Bearer ${llmCfg.apiKey}`;
 
+            const proactiveMaxTokens = Math.max(Number(llmCfg.maxTokens) || 0, 10000);
             const res = await this.fetchImpl(endpoint, {
                 method: 'POST',
                 headers,
@@ -471,7 +480,7 @@ export class FloorProactiveEngine {
                     model: llmCfg.model,
                     messages: apiMessages,
                     temperature: llmCfg.temperature ?? 0.82,
-                    max_tokens: 300,
+                    max_tokens: proactiveMaxTokens,
                     stream: false,
                 }),
             });
