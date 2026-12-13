@@ -353,6 +353,14 @@ function filterSseResponse(res,w,{stripCot=true}={}){
  return new w.Response(res.body.pipeThrough(ts),{status:res.status,statusText:res.statusText,headers});
 }
 
+function resolveHostFetch(w){
+ try{
+   const p=w.parent;
+   if(p&&p!==w&&typeof p.fetch==='function')return p.fetch.bind(p);
+ }catch{}
+ return null;
+}
+
 export function installNetwork(w,env){
  const native=w.fetch.bind(w);const rule=(url,method)=>{
     if(!env.alive())throw new DOMException('酒馆会话已切换','AbortError');
@@ -362,22 +370,43 @@ export function installNetwork(w,env){
  };
  w.fetch=async (input,init)=>{
     let req=new w.Request(input,init);const kind=rule(req.url,req.method);
+    const ctHeader=req.headers.get('content-type')||'';
+    const isJsonOrTextBody=kind==='provider'&&!['GET','HEAD'].includes(req.method)&&(typeof init?.body==='string'||/application\/json|text\//i.test(ctHeader));
+    let providerBodyText=null;
     // Only five explicit native generation hooks emit the one-frame marker. Backups, archiving,
     // embeddings, telemetry, TTS, and ordinary requests never acquire offline reference text.
-    if(kind==='provider'&&req.method==='POST'&&/application\/json/i.test(req.headers.get('content-type')||'')&&env.tag){
+    if(kind==='provider'&&req.method==='POST'&&/application\/json/i.test(ctHeader)&&env.tag){
       const text=await req.clone().text();const encoded=JSON.stringify(env.tag).slice(1,-1);
       if(text.includes(encoded)){
         const u=new URL(req.url);const llmStore={getItem:k=>['os_main_chat_provider_config','os_api_config','os_sub_api_config','os_sub_api_pool','sub_api_base_url'].includes(k)?w.localStorage.getItem(k):null};
         if(!/(?:\/chat\/completions|\/responses|\/messages|:streamGenerateContent|:generateContent)\/?$/i.test(u.pathname)||![...bases(llmStore)].some(v=>fits(v,u)))throw Error('未向非聊天服务发送酒馆剧情。');
         const ext=await env.context();if(!env.alive())throw new DOMException('会话已改变','AbortError');
-        const body=text.split(encoded).join(JSON.stringify(ext).slice(1,-1));req=new w.Request(req,{body});
+        providerBodyText=text.split(encoded).join(JSON.stringify(ext).slice(1,-1));
+        req=new w.Request(req,{body:providerBodyText});
+      }else{
+        providerBodyText=text;
       }
+    }else if(isJsonOrTextBody){
+      providerBodyText=typeof init?.body==='string'?init.body:await req.clone().text();
     }
     const headers=new w.Headers(req.headers);if(kind==='asset'){headers.delete('authorization');headers.delete('x-api-key');}
     const opts={headers,referrerPolicy:'no-referrer',credentials:kind==='asset'&&new URL(req.url).origin===w.location.origin?'same-origin':'omit',redirect:'error'};
     if(env.signal&&w.AbortSignal.any) opts.signal=w.AbortSignal.any([req.signal,env.signal]);
     if(!env.alive())throw new DOMException('会话已改变','AbortError');
-    const res=await native(req,opts);if(!env.alive())throw new DOMException('会话已改变','AbortError');
+    // Delegate provider LLM requests through the Tavern host window's fetch (as plain url + init)
+    // so host-installed fetch interceptors (e.g. 4A anti-routing / stream anti-truncation scripts) apply seamlessly.
+    const hostFetch=kind==='provider'&&(providerBodyText!==null||['GET','HEAD'].includes(req.method))?resolveHostFetch(w):null;
+    let res;
+    if(hostFetch){
+      const plainHeaders={};headers.forEach((v,k)=>{plainHeaders[k]=v;});
+      const hostInit={method:req.method,headers:plainHeaders,referrerPolicy:opts.referrerPolicy,credentials:opts.credentials,redirect:opts.redirect};
+      if(providerBodyText!==null)hostInit.body=providerBodyText;
+      if(opts.signal)hostInit.signal=opts.signal;
+      res=await hostFetch(req.url,hostInit);
+    }else{
+      res=await native(req,opts);
+    }
+    if(!env.alive())throw new DOMException('会话已改变','AbortError');
     if(kind==='provider'&&req.method==='POST'&&res.ok&&LLM_CHAT_PATH_RE.test(new URL(req.url).pathname)){
       const stripCot=typeof env.stripCot!=='function'||env.stripCot();
       const ct=(res.headers.get('content-type')||'').toLowerCase();

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { parseHTML } from 'linkedom';
 import 'fake-indexeddb/auto';
 import { scopeNames, scopedStorage } from '../src/originalStorage.js';
-import { networkRule, stripChainOfThought, sanitizeChatJsonPayload, normalizeChatJsonPayloadForFolding, createStreamingTagFilter } from '../src/originalNetwork.js';
+import { networkRule, installNetwork, stripChainOfThought, sanitizeChatJsonPayload, normalizeChatJsonPayloadForFolding, createStreamingTagFilter } from '../src/originalNetwork.js';
 import { syncOriginalData } from '../src/originalFrameClient.js';
 import { hostData } from '../src/originalHostBridge.js';
 import { FloorProactiveEngine } from '../src/originalProactiveEngine.js';
@@ -575,4 +575,58 @@ test('FloorProactiveEngine broadcasts concurrently to multiple contacts, flags l
         delete globalThis.window;
         delete globalThis.document;
     }
+});
+
+test('installNetwork delegates provider JSON requests through parent.fetch with plain url/init so host Tavern scripts (e.g. 4A) intercept them', async () => {
+    const store = memStorage();
+    store.setItem('os_api_config', JSON.stringify({ baseUrl: 'https://proxy.example.invalid/v1', model: 'gemini-pro' }));
+
+    const hostCalls = [];
+    const iframeCalls = [];
+    const fakeParent = {
+        fetch: async (url, init) => {
+            hostCalls.push({ url, init });
+            // Simulate a host script like 4A checking typeof url === 'string' && typeof init.body === 'string'
+            assert.equal(typeof url, 'string');
+            assert.equal(typeof init?.body, 'string');
+            return new Response(JSON.stringify({
+                choices: [{ message: { role: 'assistant', content: 'host-intercepted-ok' } }],
+            }), { status: 200, headers: { 'content-type': 'application/json' } });
+        },
+    };
+    const fakeWindow = {
+        parent: fakeParent,
+        location: { href: 'http://127.0.0.1:8000/scripts/extensions/third-party/csy-st/original/index.html' },
+        localStorage: store,
+        document: { querySelectorAll: () => [] },
+        navigator: {},
+        Request,
+        Response,
+        Headers,
+        AbortSignal,
+        TransformStream,
+        fetch: async (req, opts) => {
+            iframeCalls.push({ url: req.url, opts });
+            return new Response('asset-ok', { status: 200 });
+        },
+    };
+
+    installNetwork(fakeWindow, {
+        alive: () => true,
+        tag: '',
+        context: async () => '',
+        stripCot: () => true,
+    });
+
+    const res = await fakeWindow.fetch('https://proxy.example.invalid/v1/chat/completions', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer sk-demo' },
+        body: JSON.stringify({ model: 'gemini-pro', messages: [{ role: 'user', content: 'hi' }] }),
+    });
+    const json = await res.json();
+    assert.equal(hostCalls.length, 1);
+    assert.equal(iframeCalls.length, 0);
+    assert.equal(hostCalls[0].url, 'https://proxy.example.invalid/v1/chat/completions');
+    assert.equal(hostCalls[0].init.headers['content-type'], 'application/json');
+    assert.equal(json.choices[0].message.content, 'host-intercepted-ok');
 });
