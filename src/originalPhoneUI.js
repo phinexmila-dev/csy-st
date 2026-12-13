@@ -7,7 +7,7 @@ const MINI_ASPECT=1.85;
 const MINI_BASE_W=390;
 const MINI_BASE_H=Math.round(MINI_BASE_W*MINI_ASPECT); // 722
 export class OriginalPhoneUI {
- constructor(controller,{account,isAccountCurrent=()=>true}){this.c=controller;this.account=account;this.accountOK=isAccountCurrent;this.seq=0;this.isOpen=false;this.mode='fullscreen';this.miniDragged=false;this.userMiniW=null;this.unreadCount=0;}
+ constructor(controller,{account,isAccountCurrent=()=>true}){this.c=controller;this.account=account;this.accountOK=isAccountCurrent;this.seq=0;this.isOpen=false;this.isBackground=false;this.mode='fullscreen';this.miniDragged=false;this.userMiniW=null;this.unreadCount=0;}
  mount(){
    const orb=this.orb=document.createElement('button');orb.id='csy-st-orb';orb.type='button';orb.title='打开 CSY 小手机';orb.setAttribute('aria-label',orb.title);const img=document.createElement('img');img.src=butterfly.href;img.alt='';img.draggable=false;const badge=this.badge=document.createElement('span');badge.id='csy-st-orb-badge';badge.hidden=true;orb.append(img,badge);document.body.append(orb);
    let start=null,dragged=false;orb.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;const r=orb.getBoundingClientRect();start={x:e.clientX,y:e.clientY,left:r.left,top:r.top};dragged=false;orb.setPointerCapture?.(e.pointerId);});
@@ -20,8 +20,8 @@ export class OriginalPhoneUI {
      const nextKey=this.c.state.scopeKey;
      if(!this.accountOK()||(nextKey&&nextKey!==this.key))this.close();
    });
-   this.onKey=e=>{if(this.isOpen&&e.key==='Escape'){e.preventDefault();if(this.menu&&!this.menu.hidden)this.setMenuOpen(false);else this.close();}};window.addEventListener('keydown',this.onKey);
-   this.onResize=()=>{if(this.isOpen&&this.mode==='mini')this.applyMiniGeometry();};window.addEventListener('resize',this.onResize);
+   this.onKey=e=>{if(this.isOpen&&!this.isBackground&&e.key==='Escape'){e.preventDefault();if(this.menu&&!this.menu.hidden)this.setMenuOpen(false);else this.close();}};window.addEventListener('keydown',this.onKey);
+   this.onResize=()=>{if(this.isOpen&&!this.isBackground&&this.mode==='mini')this.applyMiniGeometry();};window.addEventListener('resize',this.onResize);
  }
  error(e){if(globalThis.toastr)globalThis.toastr.error(e.message,'CSY 小手机');else console.warn('[csy-st]',e.message);}
  setUnread(count){
@@ -41,13 +41,41 @@ export class OriginalPhoneUI {
        this.frame.contentWindow.dispatchEvent(new Event('focus'));
        this.frame.contentWindow.dispatchEvent(new Event('online'));
      }catch{}
-   }else{
+   }
+   if(!this.isOpen||this.isBackground){
      this.setUnread(this.unreadCount+1);
      const preview=String(content||'').slice(0,42);
      globalThis.toastr?.info?.(preview?`${charName}：${preview}`:`${charName} 发来一条新消息`,'CSY 小手机');
    }
    if(truncated){
      globalThis.toastr?.warning?.(`${charName} 的主动回复被接口截断（finish_reason=length），请检查中转站或模型的最大输出限制。`,'CSY 小手机');
+   }
+ }
+ setBackground(bg=true){
+   if(!this.isOpen||!this.root)return;
+   const next=Boolean(bg);
+   this.isBackground=next;
+   this.setMenuOpen(false);
+   this.root.classList.toggle('is-background',next);
+   if(next){
+     this.root.setAttribute('aria-hidden','true');
+     if(this.orb){
+       this.orb.hidden=false;
+       this.orb.classList.add('is-bg-running');
+       this.orb.title='恢复后台小手机';
+       this.orb.setAttribute('aria-label','恢复后台小手机');
+     }
+   }else{
+     this.root.removeAttribute('aria-hidden');
+     this.setUnread(0);
+     if(this.orb){
+       this.orb.hidden=true;
+       this.orb.classList.remove('is-bg-running');
+       this.orb.title='打开 CSY 小手机';
+       this.orb.setAttribute('aria-label','打开 CSY 小手机');
+     }
+     if(this.mode==='mini')this.applyMiniGeometry();
+     this.frame?.focus?.();
    }
  }
  setMenuOpen(open){
@@ -246,14 +274,19 @@ export class OriginalPhoneUI {
    menu.append(
      mkItem('小窗小手机',{role:'menuitemradio','data-mode':'mini','aria-checked':'false'},()=>this.setMode('mini')),
      mkItem('全屏小手机',{role:'menuitemradio','data-mode':'fullscreen','aria-checked':'true'},()=>this.setMode('fullscreen')),
+     mkItem('后台挂起小手机',{role:'menuitem','data-action':'background'},()=>this.setBackground(true)),
      mkItem('关闭小手机回到酒馆',{role:'menuitem','data-action':'close'},()=>this.close()),
    );
 
    shell.append(dragBar,this.frame,innerOrb,menu,resizeHandle);
  }
  async open(){
-   this.c.observeHost();const key=this.c.assertScope();if(!this.accountOK())throw Error('酒馆账户已切换，请刷新页面。');if(this.isOpen&&this.key===key)return;
-   this.close(false);const seq=++this.seq;this.key=key;this.isOpen=true;const names=await scopeNames(this.account,key);if(seq!==this.seq)return;this.c.assertScope(key);
+   this.c.observeHost();const key=this.c.assertScope();if(!this.accountOK())throw Error('酒馆账户已切换，请刷新页面。');
+   if(this.isOpen&&this.key===key){
+     if(this.isBackground)this.setBackground(false);
+     return;
+   }
+   this.close(false);const seq=++this.seq;this.key=key;this.isOpen=true;this.isBackground=false;const names=await scopeNames(this.account,key);if(seq!==this.seq)return;this.c.assertScope(key);
    const root=this.root=document.createElement('div');root.id='csy-st-original';root.setAttribute('role','dialog');root.setAttribute('aria-label','CSY 小手机');
    const shell=this.shell=document.createElement('div');shell.id='csy-st-original-shell';
    const frame=this.frame=document.createElement('iframe');frame.title='CSY-OS';frame.id='csy-st-original-frame';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-downloads allow-modals');frame.referrerPolicy='no-referrer';frame.allow='autoplay';
@@ -279,6 +312,6 @@ export class OriginalPhoneUI {
      }
    },1200);
  }
- close(focus=true){this.seq++;this.isOpen=false;this.key='';this.abort?.abort();clearInterval(this.poll);if(this.frame)delete this.frame.__csyStEnvironment;this.root?.remove();this.frame=null;this.shell=null;this.innerOrb=null;this.menu=null;this.root=null;if(this.orb){this.orb.hidden=false;if(focus)this.orb.focus({preventScroll:true});}}
+ close(focus=true){this.seq++;this.isOpen=false;this.isBackground=false;this.key='';this.abort?.abort();clearInterval(this.poll);if(this.frame)delete this.frame.__csyStEnvironment;this.root?.remove();this.frame=null;this.shell=null;this.innerOrb=null;this.menu=null;this.root=null;if(this.orb){this.orb.hidden=false;this.orb.classList.remove('is-bg-running');this.orb.title='打开 CSY 小手机';this.orb.setAttribute('aria-label','打开 CSY 小手机');if(focus)this.orb.focus({preventScroll:true});}}
  destroy(){this.stop?.();this.close(false);this.orb?.remove();window.removeEventListener('keydown',this.onKey);window.removeEventListener('resize',this.onResize);}
 }

@@ -249,6 +249,8 @@ test('OriginalPhoneUI inner butterfly menu switches mini/fullscreen without relo
         const closeBtn = menu.querySelector('[data-action="close"]');
         assert.equal(miniBtn.textContent, '小窗小手机');
         assert.equal(fullBtn.textContent, '全屏小手机');
+        const bgBtn = menu.querySelector('[data-action="background"]');
+        assert.equal(bgBtn.textContent, '后台挂起小手机');
         assert.equal(closeBtn.textContent, '关闭小手机回到酒馆');
 
         // Switch to mini window without recreating/reloading iframe, and verify balanced phone-adapted geometry
@@ -281,6 +283,31 @@ test('OriginalPhoneUI inner butterfly menu switches mini/fullscreen without relo
         assert.equal(root.classList.contains('is-mini'), false);
         assert.equal(root.getAttribute('aria-modal'), 'true');
         assert.equal(shell.style.getPropertyValue('--csy-mini-scale'), '');
+        assert.equal(document.querySelector('#csy-st-original-frame'), frameBefore);
+
+        // Background mode: hides screen without closing/reloading iframe, restores outer butterfly orb with running indicator
+        innerOrb.click();
+        bgBtn.click();
+        assert.equal(ui.isOpen, true);
+        assert.equal(ui.isBackground, true);
+        assert.equal(root.classList.contains('is-background'), true);
+        assert.equal(document.querySelector('#csy-st-original-frame'), frameBefore);
+        const outerOrb = document.querySelector('#csy-st-orb');
+        assert.equal(outerOrb.hidden, false);
+        assert.equal(outerOrb.classList.contains('is-bg-running'), true);
+
+        // Proactive notification while backgrounded increments unread badge on outer orb
+        ui.notifyProactiveMessage({ charName: '苏宁', content: '后台测试消息' });
+        assert.equal(document.querySelector('#csy-st-orb-badge').hidden, false);
+        assert.equal(document.querySelector('#csy-st-orb-badge').textContent, '1');
+
+        // Re-opening restores the exact same live iframe instantly and clears unread badge
+        await ui.open();
+        assert.equal(ui.isBackground, false);
+        assert.equal(root.classList.contains('is-background'), false);
+        assert.equal(outerOrb.hidden, true);
+        assert.equal(outerOrb.classList.contains('is-bg-running'), false);
+        assert.equal(document.querySelector('#csy-st-orb-badge').hidden, true);
         assert.equal(document.querySelector('#csy-st-original-frame'), frameBefore);
 
         // Close phone and return to Tavern
