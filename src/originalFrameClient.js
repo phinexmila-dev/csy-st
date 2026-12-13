@@ -14,5 +14,5 @@ export async function syncOriginalData(db,{cards,groups,user,messages,api},store
  const oldGroups=await db.getGroups();for(const group of groups)await db.saveGroup({createdAt:now,...oldGroups.find(g=>g.id===group.id),...group});
  const me=await db.getUserProfile()||{};await db.saveUserProfile({...me,...user,avatar:user.avatar||me.avatar||''});
  // Use the native store's own backend-id de-duplication, including after an interrupted migration.
- for(const m of messages){const record={charId:m.group?(m.role==='user'?'user':(cards.find(c=>c.id==='st:npc:'+m.speaker||c.id==='st:member:'+m.speaker)?.id||groups.find(g=>g.id===m.charId)?.members[0]||m.charId)):m.charId,...m.group?{groupId:m.charId}:{},role:m.role,type:'text',content:m.content,timestamp:m.timestamp,metadata:{backendMessageId:'csy-st-v1:'+m.key}};await db.saveMessageOnceByBackendId(record);}
+ for(const m of messages){const record={charId:m.group?(m.role==='user'?'user':(cards.find(c=>c.id==='st:npc:'+m.speaker||c.id==='st:member:'+m.speaker)?.id||groups.find(g=>g.id===m.charId)?.members[0]||m.charId)):m.charId,...m.group?{groupId:m.charId}:{},role:m.role,type:'text',content:m.content,timestamp:m.timestamp,metadata:{backendMessageId:'csy-st-v1:'+m.key,...(m.thinking?{thinking:m.thinking}:{}),...(m.truncated?{truncated:true}:{})}};await db.saveMessageOnceByBackendId(record);}
 }

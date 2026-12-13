@@ -17,20 +17,39 @@ export function networkRule(raw,{href,method='GET',storage,draftBases=[],origina
 }
 const LLM_CHAT_PATH_RE=/(?:\/chat\/completions|\/responses|\/messages|:streamGenerateContent|:generateContent)\/?$/i;
 const COT_TAG_NAMES='think|thinking|thought|reasoning|reflection|inner_monologue|scratchpad';
-const COT_BLOCK_RE=new RegExp(`<(${COT_TAG_NAMES})(?:\\s[^>]*)?>[\\s\\S]*?<\\/\\1>\\s*`,'gi');
-const COT_UNCLOSED_RE=new RegExp(`<(${COT_TAG_NAMES})(?:\\s[^>]*)?>[\\s\\S]*$`,'i');
-const COT_ORPHAN_CLOSE_RE=new RegExp(`^[\\s\\S]*?<\\/(?:${COT_TAG_NAMES})>\\s*`,'i');
+const COT_BLOCK_RE=new RegExp(`<(${COT_TAG_NAMES})(?:\\s[^>]*)?>([\\s\\S]*?)<\\/\\1>\\s*`,'gi');
+const COT_UNCLOSED_RE=new RegExp(`<(${COT_TAG_NAMES})(?:\\s[^>]*)?>([\\s\\S]*)$`,'i');
+const COT_ORPHAN_CLOSE_RE=new RegExp(`^([\\s\\S]*?)<\\/(?:${COT_TAG_NAMES})>\\s*`,'i');
 const COT_OPEN_TAG_RE=new RegExp(`<(${COT_TAG_NAMES})(?:\\s[^>]*)?>`,'i');
+const COT_CLOSE_TAG_RE=new RegExp(`<\\/(${COT_TAG_NAMES})>\\s*`,'i');
+
+export function extractChainOfThought(text){
+ if(typeof text!=='string'||!text)return {content:text||'',thinking:''};
+ const parts=[];
+ let out=text.replace(COT_BLOCK_RE,(_,__,inner)=>{
+   const t=String(inner||'').trim();
+   if(t)parts.push(t);
+   return '';
+ });
+ // Handle reverse proxies that drop the opening <think> tag and only emit a closing </think>
+ if(COT_ORPHAN_CLOSE_RE.test(out)&&!COT_OPEN_TAG_RE.test(out)){
+   out=out.replace(COT_ORPHAN_CLOSE_RE,(_,inner)=>{
+     const t=String(inner||'').trim();
+     if(t)parts.push(t);
+     return '';
+   });
+ }
+ out=out.replace(COT_UNCLOSED_RE,(_,__,inner)=>{
+   const t=String(inner||'').trim();
+   if(t)parts.push(t);
+   return '';
+ });
+ return {content:out.trimStart(),thinking:parts.join('\n\n').trim()};
+}
 
 export function stripChainOfThought(text){
  if(typeof text!=='string'||!text)return text;
- let out=text.replace(COT_BLOCK_RE,'');
- // Handle reverse proxies that drop the opening <think> tag and only emit a closing </think>
- if(COT_ORPHAN_CLOSE_RE.test(out)&&!COT_OPEN_TAG_RE.test(out)){
-   out=out.replace(COT_ORPHAN_CLOSE_RE,'');
- }
- out=out.replace(COT_UNCLOSED_RE,'');
- return out.trimStart();
+ return extractChainOfThought(text).content;
 }
 
 export function sanitizeChatJsonPayload(data){
@@ -70,60 +89,154 @@ export function sanitizeChatJsonPayload(data){
  return data;
 }
 
-export function createStreamingTagFilter(){
- let insideTag=null, pending='';
+/**
+ * When the user chooses to SHOW chain-of-thought instead of hiding it, normalize all
+ * thinking tags (<think>/<thought>/<reasoning>/orphan </think>) and provider reasoning
+ * fields into standard `reasoning_content` while keeping `content` clean so the phone UI
+ * renders thinking inside its collapsible ThinkingPanel instead of leaking raw tags.
+ */
+export function normalizeChatJsonPayloadForFolding(data){
+ if(!data||typeof data!=='object')return data;
+ if(Array.isArray(data.choices)){
+   for(const ch of data.choices){
+     if(!ch||typeof ch!=='object')continue;
+     const collected=[];
+     const takeField=(obj,k)=>{
+       if(typeof obj?.[k]==='string'&&obj[k].trim())collected.push(obj[k].trim());
+     };
+     takeField(ch,'reasoning_content');takeField(ch,'reasoning');takeField(ch,'thinking');takeField(ch,'thought');
+     if(ch.message&&typeof ch.message==='object'){
+       takeField(ch.message,'reasoning_content');takeField(ch.message,'reasoning');takeField(ch.message,'thinking');takeField(ch.message,'thought');
+       if(typeof ch.message.content==='string'){
+         const {content,thinking}=extractChainOfThought(ch.message.content);
+         ch.message.content=content;
+         if(thinking)collected.push(thinking);
+       }else if(Array.isArray(ch.message.content)){
+         const kept=[];
+         for(const p of ch.message.content){
+           if(!p)continue;
+           if(p.type==='thinking'||p.type==='reasoning'||p.type==='redacted_thinking'){
+             const t=String(p.thinking||p.text||p.reasoning||'').trim();
+             if(t)collected.push(t);
+           }else if(typeof p.text==='string'){
+             const {content,thinking}=extractChainOfThought(p.text);
+             if(thinking)collected.push(thinking);
+             kept.push({...p,text:content});
+           }else{
+             kept.push(p);
+           }
+         }
+         ch.message.content=kept;
+       }
+       const merged=[...new Set(collected)].join('\n\n').trim();
+       if(merged){
+         ch.message.reasoning_content=merged;
+       }
+     }
+   }
+ }
+ return data;
+}
+
+export function createStreamingTagFilter({emitThinking=false}={}){
+ let insideTag=null, pending='', emittedNormal=false, orphanChecked=false;
  const openRe=new RegExp(`<(${COT_TAG_NAMES})(?:\\s[^>]*)?>`,'i');
+ const ORPHAN_PROBE_LIMIT=4096;
+
+ function emitPair(content,thinking=''){
+   return emitThinking?{content,thinking}:content;
+ }
+
  function push(chunk){
-   if(typeof chunk!=='string'||!chunk)return '';
+   if(typeof chunk!=='string'||!chunk)return emitPair('','');
    pending+=chunk;
-   let out='';
+   let out='', thinkOut='';
    while(pending.length){
      if(insideTag){
        const closeTag=`</${insideTag}>`;
        const lower=pending.toLowerCase();
        const idx=lower.indexOf(closeTag);
        if(idx!==-1){
+         if(emitThinking)thinkOut+=pending.slice(0,idx);
          pending=pending.slice(idx+closeTag.length);
+         if(!emittedNormal)pending=pending.replace(/^\s+/,'');
          insideTag=null;
+         orphanChecked=true;
          continue;
        }
-       // Keep only enough tail to match a split closing tag
        const keep=Math.min(pending.length,closeTag.length+2);
+       if(emitThinking&&pending.length>keep){
+         thinkOut+=pending.slice(0,pending.length-keep);
+       }
        pending=pending.slice(pending.length-keep);
        break;
      }
      const m=openRe.exec(pending);
      if(m){
-       out+=pending.slice(0,m.index);
+       const before=pending.slice(0,m.index);
+       if(before){out+=before;emittedNormal=true;}
        insideTag=m[1].toLowerCase();
+       orphanChecked=true;
        pending=pending.slice(m.index+m[0].length);
        continue;
      }
-     // Hold back a potential partial opening tag at the tail (e.g. "<thi")
+     // Fallback for reverse proxies that drop the opening <think> and only emit </think>
+     if(!emittedNormal&&!orphanChecked){
+       const cm=COT_CLOSE_TAG_RE.exec(pending);
+       if(cm){
+         if(emitThinking)thinkOut+=pending.slice(0,cm.index);
+         pending=pending.slice(cm.index+cm[0].length).replace(/^\s+/,'');
+         orphanChecked=true;
+         continue;
+       }
+       // If a partial closing tag or early un-tagged thought is still arriving, hold briefly up to ORPHAN_PROBE_LIMIT
+       if(pending.length<ORPHAN_PROBE_LIMIT&&pending.includes('</')){
+         break;
+       }
+     }
+     // Hold back a potential partial opening/closing tag at the tail (e.g. "<thi" or "</thi")
      const lt=pending.lastIndexOf('<');
      if(lt!==-1&&pending.length-lt<=24){
-       out+=pending.slice(0,lt);
+       const head=pending.slice(0,lt);
+       if(head){out+=head;emittedNormal=true;}
        pending=pending.slice(lt);
        break;
      }
      out+=pending;
+     emittedNormal=true;
      pending='';
    }
-   return out;
+   return emitPair(out,thinkOut);
  }
  function flush(){
-   if(insideTag){pending='';return '';}
+   if(insideTag){
+     const rem=emitThinking?pending:'';
+     pending='';
+     insideTag=null;
+     return emitPair('',rem);
+   }
+   if(!emittedNormal&&!orphanChecked){
+     const cm=COT_CLOSE_TAG_RE.exec(pending);
+     if(cm){
+       const thinkRem=emitThinking?pending.slice(0,cm.index):'';
+       const rest=pending.slice(cm.index+cm[0].length).replace(/^\s+/,'');
+       pending='';
+       orphanChecked=true;
+       return emitPair(rest,thinkRem);
+     }
+   }
    const rem=pending;
    pending='';
-   return rem;
+   return emitPair(rem,'');
  }
  return {push,flush};
 }
 
-function filterSseResponse(res,w){
+function filterSseResponse(res,w,{stripCot=true}={}){
  if(!res.body||typeof w.TransformStream!=='function')return res;
  const dec=new TextDecoder(), enc=new TextEncoder();
- const tagFilter=createStreamingTagFilter();
+ const emitThinking=!stripCot;
+ const tagFilter=createStreamingTagFilter({emitThinking});
  let lineBuf='';
  const processLine=line=>{
    if(!line.startsWith('data:'))return line;
@@ -131,8 +244,13 @@ function filterSseResponse(res,w){
    if(!payload)return line;
    if(payload==='[DONE]'){
      const rem=tagFilter.flush();
-     if(rem){
-       return 'data: '+JSON.stringify({choices:[{index:0,delta:{content:rem}}]})+'\n'+line;
+     const remText=emitThinking?rem.content:rem;
+     const remThink=emitThinking?rem.thinking:'';
+     if(remText||remThink){
+       const delta={};
+       if(remText)delta.content=remText;
+       if(remThink)delta.reasoning_content=remThink;
+       return 'data: '+JSON.stringify({choices:[{index:0,delta}]})+'\n'+line;
      }
      return line;
    }
@@ -141,38 +259,75 @@ function filterSseResponse(res,w){
      if(Array.isArray(obj.choices)){
        for(const ch of obj.choices){
          if(ch?.delta&&typeof ch.delta==='object'){
-           delete ch.delta.reasoning_content;delete ch.delta.reasoning;delete ch.delta.thinking;delete ch.delta.thought;
-           if(typeof ch.delta.content==='string'){
-             ch.delta.content=tagFilter.push(ch.delta.content);
+           if(stripCot){
+             delete ch.delta.reasoning_content;delete ch.delta.reasoning;delete ch.delta.thinking;delete ch.delta.thought;
+             if(typeof ch.delta.content==='string'){
+               ch.delta.content=tagFilter.push(ch.delta.content);
+             }
+           }else{
+             const thinkChunks=[];
+             for(const k of ['reasoning_content','reasoning','thinking','thought']){
+               if(typeof ch.delta[k]==='string'&&ch.delta[k])thinkChunks.push(ch.delta[k]);
+               if(k!=='reasoning_content')delete ch.delta[k];
+             }
+             if(typeof ch.delta.content==='string'){
+               const r=tagFilter.push(ch.delta.content);
+               ch.delta.content=r.content;
+               if(r.thinking)thinkChunks.push(r.thinking);
+             }
+             if(thinkChunks.length){
+               ch.delta.reasoning_content=thinkChunks.join('');
+             }
            }
          }
          if(ch?.finish_reason){
            const rem=tagFilter.flush();
-           if(rem){
-             ch.delta=ch.delta&&typeof ch.delta==='object'?{...ch.delta,content:(ch.delta.content||'')+rem}:{content:rem};
+           const remText=emitThinking?rem.content:rem;
+           const remThink=emitThinking?rem.thinking:'';
+           if(remText||remThink){
+             ch.delta=ch.delta&&typeof ch.delta==='object'?{...ch.delta}:{};
+             if(remText)ch.delta.content=(ch.delta.content||'')+remText;
+             if(remThink)ch.delta.reasoning_content=(ch.delta.reasoning_content||'')+remThink;
            }
          }
          if(ch?.message&&typeof ch.message==='object'){
-           delete ch.message.reasoning_content;delete ch.message.reasoning;delete ch.message.thinking;delete ch.message.thought;
-           if(typeof ch.message.content==='string'){
-             ch.message.content=stripChainOfThought(ch.message.content);
+           if(stripCot){
+             delete ch.message.reasoning_content;delete ch.message.reasoning;delete ch.message.thinking;delete ch.message.thought;
+             if(typeof ch.message.content==='string'){
+               ch.message.content=stripChainOfThought(ch.message.content);
+             }
+           }else{
+             normalizeChatJsonPayloadForFolding({choices:[ch]});
            }
          }
        }
      }
      if(obj.type==='content_block_delta'&&obj.delta&&typeof obj.delta==='object'){
-       if(obj.delta.type==='thinking_delta'){
-         obj.delta={type:'text_delta',text:''};
+       if(stripCot){
+         if(obj.delta.type==='thinking_delta'){
+           obj.delta={type:'text_delta',text:''};
+         }else if(obj.delta.type==='text_delta'&&typeof obj.delta.text==='string'){
+           obj.delta.text=tagFilter.push(obj.delta.text);
+         }
        }else if(obj.delta.type==='text_delta'&&typeof obj.delta.text==='string'){
-         obj.delta.text=tagFilter.push(obj.delta.text);
+         const r=tagFilter.push(obj.delta.text);
+         obj.delta.text=r.content;
        }
      }
      if(Array.isArray(obj.candidates)){
        for(const cand of obj.candidates){
          if(Array.isArray(cand?.content?.parts)){
-           cand.content.parts=cand.content.parts
-             .filter(p=>p&&!p.thought)
-             .map(p=>p&&typeof p.text==='string'?{...p,text:tagFilter.push(p.text)}:p);
+           if(stripCot){
+             cand.content.parts=cand.content.parts
+               .filter(p=>p&&!p.thought)
+               .map(p=>p&&typeof p.text==='string'?{...p,text:tagFilter.push(p.text)}:p);
+           }else{
+             cand.content.parts=cand.content.parts.map(p=>{
+               if(!p||p.thought||typeof p.text!=='string')return p;
+               const r=tagFilter.push(p.text);
+               return {...p,text:r.content};
+             });
+           }
          }
        }
      }
@@ -223,15 +378,18 @@ export function installNetwork(w,env){
     if(env.signal&&w.AbortSignal.any) opts.signal=w.AbortSignal.any([req.signal,env.signal]);
     if(!env.alive())throw new DOMException('会话已改变','AbortError');
     const res=await native(req,opts);if(!env.alive())throw new DOMException('会话已改变','AbortError');
-    if(kind==='provider'&&req.method==='POST'&&res.ok&&LLM_CHAT_PATH_RE.test(new URL(req.url).pathname)&&(typeof env.stripCot!=='function'||env.stripCot())){
+    if(kind==='provider'&&req.method==='POST'&&res.ok&&LLM_CHAT_PATH_RE.test(new URL(req.url).pathname)){
+      const stripCot=typeof env.stripCot!=='function'||env.stripCot();
       const ct=(res.headers.get('content-type')||'').toLowerCase();
       if(ct.includes('text/event-stream')){
-        return filterSseResponse(res,w);
+        return filterSseResponse(res,w,{stripCot});
       }
       if(ct.includes('application/json')||!ct){
         const rawText=await res.text();
         try{
-          const cleaned=JSON.stringify(sanitizeChatJsonPayload(JSON.parse(rawText)));
+          const parsed=JSON.parse(rawText);
+          const processed=stripCot?sanitizeChatJsonPayload(parsed):normalizeChatJsonPayloadForFolding(parsed);
+          const cleaned=JSON.stringify(processed);
           const h=new w.Headers(res.headers);h.delete('content-length');
           return new w.Response(cleaned,{status:res.status,statusText:res.statusText,headers:h});
         }catch{

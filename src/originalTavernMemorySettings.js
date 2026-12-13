@@ -267,8 +267,8 @@ export default function TavernMemorySettings() {
                         v => update({ includeStWorldInfo: v }),
                     ),
                     toggleRow(
-                        '自动过滤回复中的思维链',
-                        '剥离 <think> / <thought> / reasoning_content 等泄露思考',
+                        '隐藏回复中的思维链',
+                        '开启则彻底剥离思维链；关闭则将思维链自动折叠收纳到 Thinking 面板，不污染正文',
                         data.stripChainOfThought,
                         v => update({ stripChainOfThought: v }),
                     ),

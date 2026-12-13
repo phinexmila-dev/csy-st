@@ -35,7 +35,7 @@ export class OriginalPhoneUI {
      this.badge.hidden=true;
    }
  }
- notifyProactiveMessage({charName='',content=''}={}){
+ notifyProactiveMessage({charName='',content='',truncated=false}={}){
    if(this.isOpen&&this.frame?.contentWindow){
      try{
        this.frame.contentWindow.dispatchEvent(new Event('focus'));
@@ -45,6 +45,9 @@ export class OriginalPhoneUI {
      this.setUnread(this.unreadCount+1);
      const preview=String(content||'').slice(0,42);
      globalThis.toastr?.info?.(preview?`${charName}：${preview}`:`${charName} 发来一条新消息`,'CSY 小手机');
+   }
+   if(truncated){
+     globalThis.toastr?.warning?.(`${charName} 的主动回复被接口截断（finish_reason=length），请检查中转站或模型的最大输出限制。`,'CSY 小手机');
    }
  }
  setMenuOpen(open){

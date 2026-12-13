@@ -222,7 +222,7 @@ async function idbGetByCharKey(storeName, charKey) {
     });
 }
 
-const REPLACE_MAP_KEYS = new Set(['phoneRegexOverrides', 'phoneUnhiddenFloorsByScope']);
+const REPLACE_MAP_KEYS = new Set(['phoneRegexOverrides', 'phoneUnhiddenFloorsByScope', 'allowedCharMap', 'runtimeStatsByScope']);
 
 function sanitizePlainMap(source) {
     const out = {};

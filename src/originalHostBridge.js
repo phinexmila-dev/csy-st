@@ -23,7 +23,7 @@ export function hostData(scope,guard){
     if(!char.isGroup&&!host?.hidden){add(card('st:host',host?.alias||char.name,char.avatarUrl,[char.description,char.personality,char.scenario,char.systemPrompt,extra.lifeProfile,extra.onlineExtraLore].filter(Boolean).join('\n')),scope);}
     if(char.isGroup){const members=[];for(const m of char.groupMembers){const id='st:member:'+m.avatar;members.push(id);const avatar=m.avatar?'/characters/'+encodeURIComponent(m.avatar):'';add(card(id,m.name,avatar,[m.description,m.personality,m.scenario].filter(Boolean).join('\n')));}groups.push({id:'st:group',name:char.name,members,avatar:char.avatarUrl||''});history.push(['st:group',scope,true]);}
     for(const c of own){const id='st:npc:'+c.id;const thread=makeThreadScope(scope,c.id);if(c.kind==='group'){groups.push({id,name:c.alias||c.name,members:(c.members||[]).map(v=>'st:npc:'+v),avatar:c.avatarUrl||''});history.push([id,thread,true]);}else add(card(id,c.alias||c.name,c.avatarUrl,[c.persona,c.lifeProfile,c.onlineExtraLore].filter(Boolean).join('\n')),thread);}
-    const msgs=[];for(const [charId,thread,group] of history){for(const m of await db.getMessages(thread))if(['assistant','user'].includes(m.role)&&m.content)msgs.push({key:m.id,charId,group,role:m.role,content:m.content,timestamp:m.createdAt,speaker:m.meta?.speakerKey});}guard();
+    const msgs=[];for(const [charId,thread,group] of history){for(const m of await db.getMessages(thread))if(['assistant','user'].includes(m.role)&&m.content)msgs.push({key:m.id,charId,group,role:m.role,content:m.content,timestamp:m.createdAt,speaker:m.meta?.speakerKey,thinking:m.meta?.thinking||'',truncated:Boolean(m.meta?.truncated)});}guard();
     return {cards,groups,messages:msgs,user:{name:user.name,bio:user.personaDescription,avatar:user.avatarUrl},api:{main:settings.mainApi,sub:settings.subApi,embedding:settings.embeddingApi}};
  }
  async function context(){
@@ -163,6 +163,8 @@ export function hostData(scope,guard){
             todayCount:st?.todayCount||0,
             lastAt:st?.lastAt||0,
             lastPreview:st?.lastPreview||'',
+            lastTruncated:Boolean(st?.lastTruncated),
+            lastFinishReason:st?.lastFinishReason||'',
         };
     });
     return {

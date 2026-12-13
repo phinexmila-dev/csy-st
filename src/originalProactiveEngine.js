@@ -3,32 +3,86 @@ import { getSTContext, getActiveCharacterState, getActiveUserPersona, getRecentS
 import { readBaiBaiOfflineContext } from './baibaiBridge.js';
 import { makeScope, makeThreadScope } from './phoneController.js';
 import { scopeNames, scopedStorage } from './originalStorage.js';
-import { stripChainOfThought, sanitizeChatJsonPayload } from './originalNetwork.js';
+import { stripChainOfThought, sanitizeChatJsonPayload, extractChainOfThought, normalizeChatJsonPayloadForFolding } from './originalNetwork.js';
 import { buildEndpointUrl } from './apiClient.js';
 
 const bounded = (s, n) => String(s ?? '').slice(0, n);
 const PROACTIVE_MAX_TOKENS_FLOOR = 10000;
+const PROACTIVE_MAX_CONCURRENCY = 3;
 
-function extractAssistantText(data, shouldStripCot) {
-    const payload = shouldStripCot ? sanitizeChatJsonPayload(structuredClone(data)) : data;
-    const choiceContent = payload?.choices?.[0]?.message?.content;
+function detectTruncation(data) {
+    const openaiReason = data?.choices?.[0]?.finish_reason;
+    const anthropicReason = data?.stop_reason;
+    const geminiReason = data?.candidates?.[0]?.finishReason;
+    const finishReason = String(openaiReason || anthropicReason || geminiReason || '').trim();
+    const lower = finishReason.toLowerCase();
+    const truncated = lower === 'length' || lower === 'max_tokens';
+    return { truncated, finishReason };
+}
+
+function extractAssistantReply(data, shouldStripCot) {
+    const { truncated, finishReason } = detectTruncation(data);
+    const cloned = structuredClone(data);
+    const payload = shouldStripCot
+        ? sanitizeChatJsonPayload(cloned)
+        : normalizeChatJsonPayloadForFolding(cloned);
+
     let raw = '';
-    if (typeof choiceContent === 'string') {
-        raw = choiceContent;
-    } else if (Array.isArray(choiceContent)) {
-        raw = choiceContent
-            .map(part => (typeof part === 'string' ? part : (typeof part?.text === 'string' ? part.text : '')))
-            .join('');
+    let thinking = '';
+
+    const choiceMsg = payload?.choices?.[0]?.message;
+    if (choiceMsg) {
+        if (!shouldStripCot && typeof choiceMsg.reasoning_content === 'string') {
+            thinking = choiceMsg.reasoning_content.trim();
+        }
+        if (typeof choiceMsg.content === 'string') {
+            raw = choiceMsg.content;
+        } else if (Array.isArray(choiceMsg.content)) {
+            raw = choiceMsg.content
+                .map(part => (typeof part === 'string' ? part : (typeof part?.text === 'string' ? part.text : '')))
+                .join('');
+        }
     } else if (Array.isArray(payload?.content)) {
-        raw = payload.content
-            .map(part => (typeof part?.text === 'string' ? part.text : ''))
-            .join('');
+        const thinkParts = [];
+        const textParts = [];
+        for (const part of payload.content) {
+            if (!part) continue;
+            if (part.type === 'thinking' || part.type === 'redacted_thinking') {
+                if (!shouldStripCot && (part.thinking || part.text)) {
+                    thinkParts.push(String(part.thinking || part.text).trim());
+                }
+            } else if (typeof part.text === 'string') {
+                textParts.push(part.text);
+            }
+        }
+        raw = textParts.join('');
+        if (!shouldStripCot && thinkParts.length) thinking = thinkParts.join('\n\n');
     } else if (Array.isArray(payload?.candidates?.[0]?.content?.parts)) {
-        raw = payload.candidates[0].content.parts
-            .map(part => (typeof part?.text === 'string' ? part.text : ''))
-            .join('');
+        const thinkParts = [];
+        const textParts = [];
+        for (const part of payload.candidates[0].content.parts) {
+            if (!part) continue;
+            if (part.thought) {
+                if (!shouldStripCot && typeof part.text === 'string') thinkParts.push(part.text.trim());
+            } else if (typeof part.text === 'string') {
+                textParts.push(part.text);
+            }
+        }
+        raw = textParts.join('');
+        if (!shouldStripCot && thinkParts.length) thinking = thinkParts.join('\n\n');
     }
-    return (shouldStripCot ? stripChainOfThought(raw) : String(raw)).trim();
+
+    const extracted = extractChainOfThought(raw);
+    const content = (shouldStripCot ? stripChainOfThought(raw) : extracted.content).trim();
+    if (!shouldStripCot && extracted.thinking) {
+        thinking = [thinking, extracted.thinking].filter(Boolean).join('\n\n').trim();
+    }
+    return {
+        content,
+        thinking: shouldStripCot ? '' : thinking,
+        truncated,
+        finishReason,
+    };
 }
 
 function todayKey(now = Date.now()) {
@@ -221,7 +275,7 @@ async function readRecentScopedMessages(names, charId, limit = 10) {
     });
 }
 
-async function writeProactiveMessageToOriginalDb({ names, charCard, content, backendMessageId, timestamp }) {
+async function writeProactiveMessageToOriginalDb({ names, charCard, content, thinking = '', truncated = false, backendMessageId, timestamp }) {
     if (typeof indexedDB === 'undefined') return false;
     const dbName = names.scope + 'AetherOS_Data';
 
@@ -270,6 +324,8 @@ async function writeProactiveMessageToOriginalDb({ names, charCard, content, bac
                         source: 'st_floor_proactive',
                         interaction: 'proactive',
                         backendMessageId,
+                        ...(thinking ? { thinking } : {}),
+                        ...(truncated ? { truncated: true } : {}),
                     },
                 });
             } else {
@@ -286,6 +342,8 @@ async function writeProactiveMessageToOriginalDb({ names, charCard, content, bac
                         source: 'st_floor_proactive',
                         interaction: 'proactive',
                         backendMessageId,
+                        ...(thinking ? { thinking } : {}),
+                        ...(truncated ? { truncated: true } : {}),
                     },
                 });
             }
@@ -432,18 +490,19 @@ export class FloorProactiveEngine {
             if (llmCfg.apiKey) headers.Authorization = `Bearer ${llmCfg.apiKey}`;
             const proactiveMaxTokens = Math.max(Number(llmCfg.maxTokens) || 0, PROACTIVE_MAX_TOKENS_FLOOR);
 
-            const results = [];
+            const results = new Array(candidates.length);
             let statsDirty = false;
+            const shouldStripCot = sync.stripChainOfThought !== false;
 
-            for (const targetChar of candidates) {
+            const processCandidate = async (targetChar, index) => {
                 const charFloorKey = `${floorKey}::${targetChar.id}`;
                 const statKey = `${scopeKey}::${targetChar.id}`;
                 const prevStat = statsMap[statKey] || { lastAt: 0, day: todayKey(now), todayCount: 0, lastFloorKey: '' };
 
                 if (!force && (this.processedFloorKeys.has(charFloorKey) || prevStat.lastFloorKey === floorKey)) {
                     this.processedFloorKeys.add(charFloorKey);
-                    results.push({ triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'already_triggered_for_floor' });
-                    continue;
+                    results[index] = { triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'already_triggered_for_floor' };
+                    return;
                 }
 
                 const recentOnline = await readRecentScopedMessages(names, targetChar.id, 10);
@@ -452,15 +511,15 @@ export class FloorProactiveEngine {
                 if (auto.mode === 'strategy' && !force) {
                     const cooldownMs = Math.max(0, Number(auto.cooldownMinutes || 0)) * 60_000;
                     if (cooldownMs > 0 && prevStat.lastAt > 0 && now - prevStat.lastAt < cooldownMs) {
-                        results.push({ triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'cooldown' });
-                        continue;
+                        results[index] = { triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'cooldown' };
+                        return;
                     }
                     const curDay = todayKey(now);
                     const countToday = prevStat.day === curDay ? Number(prevStat.todayCount || 0) : 0;
                     const dailyLimit = Math.max(1, Number(auto.dailyLimit ?? 20));
                     if (countToday >= dailyLimit) {
-                        results.push({ triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'daily_limit' });
-                        continue;
+                        results[index] = { triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'daily_limit' };
+                        return;
                     }
                     const maxUnreplied = Math.max(1, Number(auto.maxUnrepliedCount ?? 5));
                     let trailingAi = 0;
@@ -469,14 +528,14 @@ export class FloorProactiveEngine {
                         else break;
                     }
                     if (trailingAi >= maxUnreplied) {
-                        results.push({ triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'unreplied_limit' });
-                        continue;
+                        results[index] = { triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'unreplied_limit' };
+                        return;
                     }
                     const prob = Math.min(100, Math.max(1, Number(auto.triggerProbability ?? 100)));
                     if (prob < 100 && this.randomFn() * 100 > prob) {
                         this.processedFloorKeys.add(charFloorKey);
-                        results.push({ triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'probability_skip' });
-                        continue;
+                        results[index] = { triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'probability_skip' };
+                        return;
                     }
                 }
 
@@ -516,16 +575,26 @@ export class FloorProactiveEngine {
                         throw new Error(`HTTP ${res.status}`);
                     }
                     const data = await res.json();
-                    const cleanReply = extractAssistantText(data, sync.stripChainOfThought !== false);
+                    const { content: cleanReply, thinking, truncated, finishReason } = extractAssistantReply(data, shouldStripCot);
+                    if (truncated) {
+                        console.warn(`[csy-st] Proactive reply for ${targetChar.name} was truncated by provider (finish_reason=${finishReason}, requested max_tokens=${proactiveMaxTokens}, model=${llmCfg.model}).`);
+                    }
                     if (!cleanReply) {
-                        results.push({ triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'empty_reply' });
-                        continue;
+                        results[index] = {
+                            triggered: false,
+                            charId: targetChar.id,
+                            charName: targetChar.name,
+                            reason: truncated ? 'truncated_empty_reply' : 'empty_reply',
+                            truncated,
+                            finishReason,
+                        };
+                        return;
                     }
 
                     // Verify user is still on the same Tavern chat branch before writing
                     if (makeScope(getActiveCharacterState(), getActiveUserPersona()) !== scopeKey) {
-                        results.push({ triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'scope_changed' });
-                        break;
+                        results[index] = { triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'scope_changed' };
+                        return;
                     }
 
                     const rawMsgKey = `proactive:${charFloorKey}`;
@@ -541,13 +610,21 @@ export class FloorProactiveEngine {
                         type: 'text',
                         content: cleanReply,
                         createdAt: ts,
-                        meta: { source: 'st_floor_proactive', floor: lastIdx, speakerKey: targetChar.id },
+                        meta: {
+                            source: 'st_floor_proactive',
+                            floor: lastIdx,
+                            speakerKey: targetChar.id,
+                            ...(thinking ? { thinking } : {}),
+                            ...(truncated ? { truncated: true, finishReason } : {}),
+                        },
                     });
 
                     await writeProactiveMessageToOriginalDb({
                         names,
                         charCard: targetChar,
                         content: cleanReply,
+                        thinking,
+                        truncated,
                         backendMessageId,
                         timestamp: ts,
                     });
@@ -561,6 +638,8 @@ export class FloorProactiveEngine {
                         todayCount: nextCount,
                         lastFloorKey: floorKey,
                         lastPreview: bounded(cleanReply, 60),
+                        lastTruncated: truncated,
+                        lastFinishReason: finishReason || '',
                     };
                     statsDirty = true;
 
@@ -569,26 +648,41 @@ export class FloorProactiveEngine {
                         charId: targetChar.id,
                         charName: targetChar.name,
                         content: cleanReply,
+                        truncated,
                     });
 
-                    results.push({
+                    results[index] = {
                         triggered: true,
                         charId: targetChar.id,
                         charName: targetChar.name,
                         content: cleanReply,
+                        thinking,
+                        truncated,
+                        finishReason,
                         floor: lastIdx,
-                    });
+                    };
                 } catch (err) {
                     console.warn(`[csy-st] Proactive message failed for ${targetChar.name}:`, err?.message || err);
-                    results.push({
+                    results[index] = {
                         triggered: false,
                         charId: targetChar.id,
                         charName: targetChar.name,
                         reason: 'request_failed',
                         error: err?.message || String(err),
-                    });
+                    };
                 }
-            }
+            };
+
+            // Bounded concurrency pool (up to PROACTIVE_MAX_CONCURRENCY) for multi-contact broadcasts
+            const workerCount = Math.min(PROACTIVE_MAX_CONCURRENCY, candidates.length);
+            let cursor = 0;
+            const workers = Array.from({ length: workerCount }, async () => {
+                while (cursor < candidates.length) {
+                    const idx = cursor++;
+                    await processCandidate(candidates[idx], idx);
+                }
+            });
+            await Promise.all(workers);
 
             if (statsDirty) {
                 await db.saveSettings({
@@ -599,7 +693,7 @@ export class FloorProactiveEngine {
                 });
             }
 
-            return results;
+            return results.filter(Boolean);
         } finally {
             this.inFlight = false;
         }

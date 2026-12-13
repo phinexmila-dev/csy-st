@@ -21,16 +21,6 @@ function resolveAgentBridge() {
     return null;
 }
 
-function withTimeout(promise, ms, label) {
-    let timer;
-    return Promise.race([
-        promise,
-        new Promise((_, reject) => {
-            timer = setTimeout(() => reject(new Error(label)), ms);
-        }),
-    ]).finally(() => clearTimeout(timer));
-}
-
 export default function TavernAgentSettings() {
     const [data, setData] = React.useState(null);
     const [saving, setSaving] = React.useState(false);
@@ -242,6 +232,13 @@ export default function TavernAgentSettings() {
                                                         }`,
                                                         children: c.enabled && data.enabled ? '酒馆楼层联动中' : '已关闭',
                                                     }),
+                                                    c.lastTruncated
+                                                        ? jsx('span', {
+                                                            className: 'text-[10px] px-1.5 py-0.5 rounded shrink-0 bg-amber-100/90 text-amber-700',
+                                                            title: `接口返回 finish_reason=${c.lastFinishReason || 'length'}，可能是中转站限制了单次输出上限`,
+                                                            children: '上次回复被接口截断',
+                                                        })
+                                                        : null,
                                                 ],
                                             }),
                                             c.lastPreview

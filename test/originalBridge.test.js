@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import { parseHTML } from 'linkedom';
 import 'fake-indexeddb/auto';
 import { scopeNames, scopedStorage } from '../src/originalStorage.js';
-import { networkRule, stripChainOfThought, sanitizeChatJsonPayload, createStreamingTagFilter } from '../src/originalNetwork.js';
+import { networkRule, stripChainOfThought, sanitizeChatJsonPayload, normalizeChatJsonPayloadForFolding, createStreamingTagFilter } from '../src/originalNetwork.js';
 import { syncOriginalData } from '../src/originalFrameClient.js';
 import { hostData } from '../src/originalHostBridge.js';
 import { FloorProactiveEngine } from '../src/originalProactiveEngine.js';
-import { bindAccount, saveSettings } from '../src/db.js';
+import { bindAccount, saveSettings, saveContact } from '../src/db.js';
 import { PhoneController, makeScope } from '../src/phoneController.js';
 import { getActiveCharacterState, getActiveUserPersona } from '../src/stBridge.js';
 import { OriginalPhoneUI } from '../src/originalPhoneUI.js';
-import { host } from './fixtures.js';
+import { host, selectChat } from './fixtures.js';
 
 function memStorage() {
     const map = new Map();
@@ -413,6 +413,163 @@ test('FloorProactiveEngine triggers proactive message on AI floor completion, re
         engine.destroy();
         ui.destroy();
         c.destroy();
+        delete globalThis.SillyTavern;
+        delete globalThis.STBaiBaiBook;
+        delete globalThis.window;
+        delete globalThis.document;
+    }
+});
+
+test('streaming tag filter handles orphan </think> in both strip and fold modes, and non-streaming folding normalizes tags', () => {
+    // 1. Strip mode with orphan </think> split across chunks
+    const stripFilter = createStreamingTagFilter();
+    const sOut = stripFilter.push('内部推理中，先分析情绪</thi') + stripFilter.push('nk>\n你好呀！') + stripFilter.flush();
+    assert.equal(sOut, '你好呀！');
+
+    // 2. Fold mode routes thinking into thinking channel and keeps content clean
+    const foldFilter = createStreamingTagFilter({ emitThinking: true });
+    const p1 = foldFilter.push('<thought>先想一下怎么安慰她');
+    const p2 = foldFilter.push('</thought>\n别担心，我在呢。');
+    const p3 = foldFilter.flush();
+    assert.equal(p1.content + p2.content + p3.content, '别担心，我在呢。');
+    assert.equal((p1.thinking + p2.thinking + p3.thinking).trim(), '先想一下怎么安慰她');
+
+    // 3. Fold mode with orphan </think>
+    const orphanFold = createStreamingTagFilter({ emitThinking: true });
+    const o1 = orphanFold.push('反代吞了开头标签</think>\n晚安！');
+    const o2 = orphanFold.flush();
+    assert.equal(o1.content + o2.content, '晚安！');
+    assert.equal((o1.thinking + o2.thinking).trim(), '反代吞了开头标签');
+
+    // 4. Non-streaming normalizeChatJsonPayloadForFolding
+    const payload = normalizeChatJsonPayloadForFolding({
+        choices: [{
+            message: {
+                role: 'assistant',
+                content: '<reasoning>先确认早餐</reasoning>\n鲜肉包买好了！',
+            },
+        }],
+    });
+    assert.equal(payload.choices[0].message.content, '鲜肉包买好了！');
+    assert.equal(payload.choices[0].message.reasoning_content, '先确认早餐');
+});
+
+test('FloorProactiveEngine broadcasts concurrently to multiple contacts, flags length truncation, and stores collapsible thinking when shown', async () => {
+    const { document, window } = parseHTML('<html><body></body></html>');
+    globalThis.document = document;
+    globalThis.window = window;
+    const ctx = host();
+    selectChat(ctx, 'chat-opt-concurrent');
+    bindAccount('inner-orb-test');
+
+    const scopeKey = makeScope(getActiveCharacterState(), getActiveUserPersona());
+    const npc = await saveContact(scopeKey, { name: '夏油杰', persona: '冷静温和的朋友' });
+
+    await saveSettings({
+        sync: {
+            stripChainOfThought: false,
+        },
+        mainApi: {
+            baseUrl: 'https://proactive-opt.example.invalid/v1',
+            apiKey: 'sk-test',
+            model: 'thinking-model',
+            temperature: 0.7,
+        },
+        autonomy: {
+            enabled: true,
+            triggerOnFloorRendered: true,
+            mode: 'always',
+            cooldownMinutes: 0,
+            dailyLimit: 20,
+            triggerProbability: 100,
+            maxUnrepliedCount: 5,
+            preferSubApi: false,
+            allowedCharMap: {
+                [`${scopeKey}::st:host`]: true,
+                [`${scopeKey}::st:npc:${npc.id}`]: true,
+            },
+            runtimeStatsByScope: {},
+        },
+    });
+
+    const c = new PhoneController();
+    const ui = new OriginalPhoneUI(c, { account: 'inner-orb-test' });
+    ui.mount();
+
+    const warnings = [];
+    globalThis.toastr = {
+        info: () => {},
+        warning: msg => warnings.push(msg),
+        error: () => {},
+    };
+
+    let activeRequests = 0;
+    let maxConcurrent = 0;
+    const fakeFetch = async (url, init) => {
+        activeRequests++;
+        maxConcurrent = Math.max(maxConcurrent, activeRequests);
+        const body = JSON.parse(init.body);
+        const isNpc = body.messages[0].content.includes('夏油杰');
+        await new Promise(r => setTimeout(r, 20));
+        activeRequests--;
+        return {
+            ok: true,
+            status: 200,
+            json: async () => ({
+                choices: [{
+                    finish_reason: isNpc ? 'length' : 'stop',
+                    message: {
+                        role: 'assistant',
+                        reasoning_content: isNpc ? '想想食堂还有没有包子' : '刚才下雨了要关心一下',
+                        content: isNpc ? '食堂鲜肉包刚出炉' : '<think>额外内心戏</think>到家记得喝热茶。',
+                    },
+                }],
+            }),
+        };
+    };
+
+    const engine = new FloorProactiveEngine({
+        account: 'inner-orb-test',
+        ui,
+        fetchImpl: fakeFetch,
+    });
+
+    try {
+        ctx.chat.push({
+            name: '苏宁',
+            is_user: false,
+            is_system: false,
+            mes: '我们在校门口分别。',
+        });
+
+        const res = await engine.checkAndTriggerLatestFloor();
+        assert.equal(res.length, 2);
+        assert.equal(maxConcurrent, 2, 'expected concurrent requests for multiple enabled contacts');
+
+        const hostRes = res.find(r => r.charId === 'st:host');
+        const npcRes = res.find(r => r.charId === `st:npc:${npc.id}`);
+        assert.equal(hostRes?.triggered, true);
+        assert.equal(hostRes?.content, '到家记得喝热茶。');
+        assert.match(hostRes?.thinking || '', /刚才下雨了要关心一下/);
+        assert.match(hostRes?.thinking || '', /额外内心戏/);
+        assert.equal(hostRes?.truncated, false);
+
+        assert.equal(npcRes?.triggered, true);
+        assert.equal(npcRes?.content, '食堂鲜肉包刚出炉');
+        assert.equal(npcRes?.thinking, '想想食堂还有没有包子');
+        assert.equal(npcRes?.truncated, true);
+        assert.ok(warnings.some(w => w.includes('夏油杰') && w.includes('截断')));
+
+        // Agent settings exposes lastTruncated badge state
+        const bridge = hostData(scopeKey, () => {});
+        const agentCfg = await bridge.getAgentSettings();
+        const npcRow = agentCfg.characters.find(x => x.id === `st:npc:${npc.id}`);
+        assert.equal(npcRow?.lastTruncated, true);
+    } finally {
+        engine.destroy();
+        ui.destroy();
+        c.destroy();
+        delete globalThis.toastr;
         delete globalThis.SillyTavern;
         delete globalThis.STBaiBaiBook;
         delete globalThis.window;
