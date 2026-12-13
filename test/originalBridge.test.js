@@ -371,6 +371,7 @@ test('FloorProactiveEngine triggers proactive message on AI floor completion, re
         assert.equal(res1[0]?.content, '刚到家，你没有感冒吧？');
         assert.equal(apiCalls.length, 1);
         assert.equal(new URL(apiCalls[0].url).hostname, 'proactive.example.invalid');
+        assert.ok(apiCalls[0].body.max_tokens >= 10000, `expected max_tokens >= 10000, got ${apiCalls[0].body.max_tokens}`);
 
         // Unread badge on butterfly orb lights up when phone is closed
         const badge = document.querySelector('#csy-st-orb-badge');

@@ -3,10 +3,33 @@ import { getSTContext, getActiveCharacterState, getActiveUserPersona, getRecentS
 import { readBaiBaiOfflineContext } from './baibaiBridge.js';
 import { makeScope, makeThreadScope } from './phoneController.js';
 import { scopeNames, scopedStorage } from './originalStorage.js';
-import { stripChainOfThought } from './originalNetwork.js';
+import { stripChainOfThought, sanitizeChatJsonPayload } from './originalNetwork.js';
 import { buildEndpointUrl } from './apiClient.js';
 
 const bounded = (s, n) => String(s ?? '').slice(0, n);
+const PROACTIVE_MAX_TOKENS_FLOOR = 10000;
+
+function extractAssistantText(data, shouldStripCot) {
+    const payload = shouldStripCot ? sanitizeChatJsonPayload(structuredClone(data)) : data;
+    const choiceContent = payload?.choices?.[0]?.message?.content;
+    let raw = '';
+    if (typeof choiceContent === 'string') {
+        raw = choiceContent;
+    } else if (Array.isArray(choiceContent)) {
+        raw = choiceContent
+            .map(part => (typeof part === 'string' ? part : (typeof part?.text === 'string' ? part.text : '')))
+            .join('');
+    } else if (Array.isArray(payload?.content)) {
+        raw = payload.content
+            .map(part => (typeof part?.text === 'string' ? part.text : ''))
+            .join('');
+    } else if (Array.isArray(payload?.candidates?.[0]?.content?.parts)) {
+        raw = payload.candidates[0].content.parts
+            .map(part => (typeof part?.text === 'string' ? part.text : ''))
+            .join('');
+    }
+    return (shouldStripCot ? stripChainOfThought(raw) : String(raw)).trim();
+}
 
 function todayKey(now = Date.now()) {
     const d = new Date(now);
@@ -36,7 +59,9 @@ export async function resolvePhoneLlmConfig({ account, scopeKey, preferSubApi = 
         try {
             const names = await scopeNames(account, scopeKey);
             const scoped = scopedStorage(storage, names, true).facade;
-            const rawMain = parseJson(scoped.getItem('os_api_config'));
+            const rawMainPrimary = parseJson(scoped.getItem('os_main_chat_provider_config'));
+            const rawMainFallback = parseJson(scoped.getItem('os_api_config'));
+            const rawMain = (rawMainPrimary?.baseUrl && rawMainPrimary?.model) ? rawMainPrimary : rawMainFallback;
             if (rawMain?.baseUrl && rawMain?.model) {
                 const rawMaxTokens = Number(rawMain.maxTokens ?? rawMain.max_tokens);
                 mainCfg = {
@@ -305,91 +330,40 @@ export class FloorProactiveEngine {
     }
 
     async checkAndTriggerLatestFloor({ force = false } = {}) {
-        if (this.inFlight) return { triggered: false, reason: 'busy' };
+        if (this.inFlight) return [{ triggered: false, reason: 'busy' }];
         const ctx = getSTContext();
         if (!ctx || !Array.isArray(ctx.chat) || ctx.chat.length === 0) {
-            return { triggered: false, reason: 'no_chat' };
+            return [{ triggered: false, reason: 'no_chat' }];
         }
         const charState = getActiveCharacterState();
         const userPersona = getActiveUserPersona();
         const scopeKey = makeScope(charState, userPersona);
-        if (!scopeKey) return { triggered: false, reason: 'no_scope' };
+        if (!scopeKey) return [{ triggered: false, reason: 'no_scope' }];
 
         const settings = await db.getSettings();
         const auto = settings.autonomy || db.DEFAULT_SETTINGS.autonomy;
         if (!auto.enabled || !auto.triggerOnFloorRendered) {
-            return { triggered: false, reason: 'disabled' };
+            return [{ triggered: false, reason: 'disabled' }];
         }
 
         // Inspect the newest floor in Tavern's active chat
         const lastIdx = ctx.chat.length - 1;
         const lastMsg = ctx.chat[lastIdx];
         if (!lastMsg || lastMsg.is_user || lastMsg.is_system || lastMsg.extra?.isSmallSys) {
-            return { triggered: false, reason: 'latest_not_ai_floor' };
+            return [{ triggered: false, reason: 'latest_not_ai_floor' }];
         }
 
         const swipeId = Number.isInteger(lastMsg.swipe_id) ? lastMsg.swipe_id : 0;
         const rawFloorText = Array.isArray(lastMsg.swipes) && typeof lastMsg.swipes[swipeId] === 'string'
             ? lastMsg.swipes[swipeId]
             : String(lastMsg.mes || '');
-        if (!rawFloorText.trim()) return { triggered: false, reason: 'empty_floor' };
+        if (!rawFloorText.trim()) return [{ triggered: false, reason: 'empty_floor' }];
 
         const floorKey = `${scopeKey}::floor:${lastIdx}:swipe:${swipeId}`;
-        if (!force && this.processedFloorKeys.has(floorKey)) {
-            return { triggered: false, reason: 'already_triggered_for_floor' };
-        }
 
         const candidates = (await getAutonomyCharactersForScope(scopeKey)).filter(c => c.enabled);
         if (candidates.length === 0) {
-            return { triggered: false, reason: 'no_allowed_character' };
-        }
-
-        // Pick character whose name appears in the floor speaker or text, otherwise first allowed character
-        const speakerName = String(lastMsg.name || '').trim().toLowerCase();
-        const targetChar = candidates.find(c => c.name.trim().toLowerCase() === speakerName)
-            || candidates.find(c => rawFloorText.includes(c.name))
-            || candidates[0];
-
-        const now = Date.now();
-        const statsMap = auto.runtimeStatsByScope && typeof auto.runtimeStatsByScope === 'object'
-            ? { ...auto.runtimeStatsByScope }
-            : {};
-        const statKey = `${scopeKey}::${targetChar.id}`;
-        const prevStat = statsMap[statKey] || { lastAt: 0, day: todayKey(now), todayCount: 0, lastFloorKey: '' };
-        if (!force && prevStat.lastFloorKey === floorKey) {
-            this.processedFloorKeys.add(floorKey);
-            return { triggered: false, reason: 'already_triggered_for_floor' };
-        }
-
-        const names = await scopeNames(this.account, scopeKey);
-        const recentOnline = await readRecentScopedMessages(names, targetChar.id, 10);
-
-        // If mode === 'strategy', enforce cooldown, daily limit, probability, and unreplied tolerance
-        if (auto.mode === 'strategy' && !force) {
-            const cooldownMs = Math.max(0, Number(auto.cooldownMinutes || 0)) * 60_000;
-            if (cooldownMs > 0 && prevStat.lastAt > 0 && now - prevStat.lastAt < cooldownMs) {
-                return { triggered: false, reason: 'cooldown' };
-            }
-            const curDay = todayKey(now);
-            const countToday = prevStat.day === curDay ? Number(prevStat.todayCount || 0) : 0;
-            const dailyLimit = Math.max(1, Number(auto.dailyLimit ?? 20));
-            if (countToday >= dailyLimit) {
-                return { triggered: false, reason: 'daily_limit' };
-            }
-            const maxUnreplied = Math.max(1, Number(auto.maxUnrepliedCount ?? 5));
-            let trailingAi = 0;
-            for (let i = recentOnline.length - 1; i >= 0; i--) {
-                if (recentOnline[i].role === 'assistant') trailingAi++;
-                else break;
-            }
-            if (trailingAi >= maxUnreplied) {
-                return { triggered: false, reason: 'unreplied_limit' };
-            }
-            const prob = Math.min(100, Math.max(1, Number(auto.triggerProbability ?? 100)));
-            if (prob < 100 && this.randomFn() * 100 > prob) {
-                this.processedFloorKeys.add(floorKey);
-                return { triggered: false, reason: 'probability_skip' };
-            }
+            return [{ triggered: false, reason: 'no_allowed_character' }];
         }
 
         const llmCfg = await resolvePhoneLlmConfig({
@@ -398,13 +372,18 @@ export class FloorProactiveEngine {
             preferSubApi: Boolean(auto.preferSubApi),
         });
         if (!llmCfg?.baseUrl || !llmCfg?.model) {
-            return { triggered: false, reason: 'no_phone_api_configured' };
+            return [{ triggered: false, reason: 'no_phone_api_configured' }];
         }
 
         this.inFlight = true;
-        this.processedFloorKeys.add(floorKey);
         try {
-            // Build offline context using user's selected Tavern Memory Settings
+            const now = Date.now();
+            const statsMap = auto.runtimeStatsByScope && typeof auto.runtimeStatsByScope === 'object'
+                ? { ...auto.runtimeStatsByScope }
+                : {};
+            const names = await scopeNames(this.account, scopeKey);
+
+            // Build shared offline context once per floor using user's selected Tavern Memory Settings
             const sync = settings.sync;
             const book = sync.offlineSource !== 'st_native' && sync.includeBaiBaiBook !== false
                 ? readBaiBaiOfflineContext(charState.chatId, {
@@ -432,7 +411,7 @@ export class FloorProactiveEngine {
             const newestVisible = visibleFloors[visibleFloors.length - 1];
             const latestFloorFilteredText = newestVisible
                 ? `[第${newestVisible.floor}楼] ${newestVisible.name}: ${bounded(newestVisible.text, 1200)}`
-                : `[第${lastIdx}楼] ${lastMsg.name || targetChar.name}: ${bounded(rawFloorText, 1200)}`;
+                : `[第${lastIdx}楼] ${lastMsg.name || candidates[0].name}: ${bounded(rawFloorText, 1200)}`;
 
             const offlineSections = [];
             if (bookReady) {
@@ -448,112 +427,179 @@ export class FloorProactiveEngine {
             }
 
             const userName = userPersona?.name || 'User';
-            const sysPrompt = [
-                `你是 ${targetChar.name}。请严格保持你的角色性格与说话语气，在手机聊天软件（Messages）上给 ${userName} 主动发一条简短自然的线上消息。`,
-                targetChar.persona && `【你的角色设定】\n${bounded(targetChar.persona, 3500)}`,
-                userPersona?.personaDescription && `【${userName} 的人设】\n${bounded(userPersona.personaDescription, 1200)}`,
-                offlineSections.length && `【酒馆刚才发生的线下剧情参考（只读）】\n${offlineSections.join('\n\n')}`,
-                `【刚才最新一楼的剧情】\n${latestFloorFilteredText}`,
-                `【要求】\n1. 这是该楼剧情刚结束时你主动在手机上发给 ${userName} 的消息（例如对刚才经历的事延续互动、关心、吐槽、分享念头或日常问候）。\n2. 只输出你发送的消息正文（1~2句自然口语，不要带角色名前缀、引号、旁白动作描写或思考过程）。`,
-            ].filter(Boolean).join('\n\n');
-
-            const apiMessages = [
-                { role: 'system', content: sysPrompt },
-                ...recentOnline.slice(-6).map(m => ({ role: m.role, content: bounded(m.content, 400) })),
-                {
-                    role: 'user',
-                    content: `（系统提示：酒馆第 ${lastIdx} 楼剧情已结束，请以 ${targetChar.name} 的身份主动给 ${userName} 发一条手机消息。）`,
-                },
-            ];
-
             const endpoint = buildEndpointUrl(llmCfg.baseUrl, '/chat/completions');
             const headers = { 'Content-Type': 'application/json' };
             if (llmCfg.apiKey) headers.Authorization = `Bearer ${llmCfg.apiKey}`;
+            const proactiveMaxTokens = Math.max(Number(llmCfg.maxTokens) || 0, PROACTIVE_MAX_TOKENS_FLOOR);
 
-            const proactiveMaxTokens = Math.max(Number(llmCfg.maxTokens) || 0, 10000);
-            const res = await this.fetchImpl(endpoint, {
-                method: 'POST',
-                headers,
-                credentials: 'omit',
-                redirect: 'error',
-                body: JSON.stringify({
-                    model: llmCfg.model,
-                    messages: apiMessages,
-                    temperature: llmCfg.temperature ?? 0.82,
-                    max_tokens: proactiveMaxTokens,
-                    stream: false,
-                }),
-            });
-            if (!res.ok) {
-                throw new Error(`HTTP ${res.status}`);
+            const results = [];
+            let statsDirty = false;
+
+            for (const targetChar of candidates) {
+                const charFloorKey = `${floorKey}::${targetChar.id}`;
+                const statKey = `${scopeKey}::${targetChar.id}`;
+                const prevStat = statsMap[statKey] || { lastAt: 0, day: todayKey(now), todayCount: 0, lastFloorKey: '' };
+
+                if (!force && (this.processedFloorKeys.has(charFloorKey) || prevStat.lastFloorKey === floorKey)) {
+                    this.processedFloorKeys.add(charFloorKey);
+                    results.push({ triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'already_triggered_for_floor' });
+                    continue;
+                }
+
+                const recentOnline = await readRecentScopedMessages(names, targetChar.id, 10);
+
+                // If mode === 'strategy', enforce cooldown, daily limit, probability, and unreplied tolerance per contact
+                if (auto.mode === 'strategy' && !force) {
+                    const cooldownMs = Math.max(0, Number(auto.cooldownMinutes || 0)) * 60_000;
+                    if (cooldownMs > 0 && prevStat.lastAt > 0 && now - prevStat.lastAt < cooldownMs) {
+                        results.push({ triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'cooldown' });
+                        continue;
+                    }
+                    const curDay = todayKey(now);
+                    const countToday = prevStat.day === curDay ? Number(prevStat.todayCount || 0) : 0;
+                    const dailyLimit = Math.max(1, Number(auto.dailyLimit ?? 20));
+                    if (countToday >= dailyLimit) {
+                        results.push({ triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'daily_limit' });
+                        continue;
+                    }
+                    const maxUnreplied = Math.max(1, Number(auto.maxUnrepliedCount ?? 5));
+                    let trailingAi = 0;
+                    for (let i = recentOnline.length - 1; i >= 0; i--) {
+                        if (recentOnline[i].role === 'assistant') trailingAi++;
+                        else break;
+                    }
+                    if (trailingAi >= maxUnreplied) {
+                        results.push({ triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'unreplied_limit' });
+                        continue;
+                    }
+                    const prob = Math.min(100, Math.max(1, Number(auto.triggerProbability ?? 100)));
+                    if (prob < 100 && this.randomFn() * 100 > prob) {
+                        this.processedFloorKeys.add(charFloorKey);
+                        results.push({ triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'probability_skip' });
+                        continue;
+                    }
+                }
+
+                const sysPrompt = [
+                    `你是 ${targetChar.name}。请严格保持你的角色性格与说话语气，在手机聊天软件（Messages）上给 ${userName} 主动发一条简短自然的线上消息。`,
+                    targetChar.persona && `【你的角色设定】\n${bounded(targetChar.persona, 3500)}`,
+                    userPersona?.personaDescription && `【${userName} 的人设】\n${bounded(userPersona.personaDescription, 1200)}`,
+                    offlineSections.length && `【酒馆刚才发生的线下剧情参考（只读）】\n${offlineSections.join('\n\n')}`,
+                    `【刚才最新一楼的剧情】\n${latestFloorFilteredText}`,
+                    `【要求】\n1. 这是该楼剧情刚结束时你主动在手机上发给 ${userName} 的消息（例如对刚才经历的事延续互动、关心、吐槽、分享念头或日常问候）。\n2. 只输出你发送的消息正文（1~2句自然口语，不要带角色名前缀、引号、旁白动作描写或思考过程）。`,
+                ].filter(Boolean).join('\n\n');
+
+                const apiMessages = [
+                    { role: 'system', content: sysPrompt },
+                    ...recentOnline.slice(-6).map(m => ({ role: m.role, content: bounded(m.content, 400) })),
+                    {
+                        role: 'user',
+                        content: `（系统提示：酒馆第 ${lastIdx} 楼剧情已结束，请以 ${targetChar.name} 的身份主动给 ${userName} 发一条手机消息。）`,
+                    },
+                ];
+
+                try {
+                    const res = await this.fetchImpl(endpoint, {
+                        method: 'POST',
+                        headers,
+                        credentials: 'omit',
+                        redirect: 'error',
+                        body: JSON.stringify({
+                            model: llmCfg.model,
+                            messages: apiMessages,
+                            temperature: llmCfg.temperature ?? 0.82,
+                            max_tokens: proactiveMaxTokens,
+                            stream: false,
+                        }),
+                    });
+                    if (!res.ok) {
+                        throw new Error(`HTTP ${res.status}`);
+                    }
+                    const data = await res.json();
+                    const cleanReply = extractAssistantText(data, sync.stripChainOfThought !== false);
+                    if (!cleanReply) {
+                        results.push({ triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'empty_reply' });
+                        continue;
+                    }
+
+                    // Verify user is still on the same Tavern chat branch before writing
+                    if (makeScope(getActiveCharacterState(), getActiveUserPersona()) !== scopeKey) {
+                        results.push({ triggered: false, charId: targetChar.id, charName: targetChar.name, reason: 'scope_changed' });
+                        break;
+                    }
+
+                    const rawMsgKey = `proactive:${charFloorKey}`;
+                    const backendMessageId = `csy-st-v1:${rawMsgKey}`;
+                    const ts = Date.now();
+
+                    // Also persist into db.js messages store so seed() always includes it even if AetherOS_Data wasn't initialized yet
+                    const contactId = targetChar.id.startsWith('st:npc:') ? targetChar.id.slice('st:npc:'.length) : '';
+                    const threadKey = makeThreadScope(scopeKey, contactId);
+                    await db.addMessage(threadKey, {
+                        id: rawMsgKey,
+                        role: 'assistant',
+                        type: 'text',
+                        content: cleanReply,
+                        createdAt: ts,
+                        meta: { source: 'st_floor_proactive', floor: lastIdx, speakerKey: targetChar.id },
+                    });
+
+                    await writeProactiveMessageToOriginalDb({
+                        names,
+                        charCard: targetChar,
+                        content: cleanReply,
+                        backendMessageId,
+                        timestamp: ts,
+                    });
+
+                    this.processedFloorKeys.add(charFloorKey);
+                    const curDay = todayKey(ts);
+                    const nextCount = (prevStat.day === curDay ? Number(prevStat.todayCount || 0) : 0) + 1;
+                    statsMap[statKey] = {
+                        lastAt: ts,
+                        day: curDay,
+                        todayCount: nextCount,
+                        lastFloorKey: floorKey,
+                        lastPreview: bounded(cleanReply, 60),
+                    };
+                    statsDirty = true;
+
+                    // Notify UI: wake open phone frame immediately or increment unread badge on butterfly orb
+                    this.ui?.notifyProactiveMessage?.({
+                        charId: targetChar.id,
+                        charName: targetChar.name,
+                        content: cleanReply,
+                    });
+
+                    results.push({
+                        triggered: true,
+                        charId: targetChar.id,
+                        charName: targetChar.name,
+                        content: cleanReply,
+                        floor: lastIdx,
+                    });
+                } catch (err) {
+                    console.warn(`[csy-st] Proactive message failed for ${targetChar.name}:`, err?.message || err);
+                    results.push({
+                        triggered: false,
+                        charId: targetChar.id,
+                        charName: targetChar.name,
+                        reason: 'request_failed',
+                        error: err?.message || String(err),
+                    });
+                }
             }
-            const data = await res.json();
-            const rawReply = data?.choices?.[0]?.message?.content || '';
-            const cleanReply = (sync.stripChainOfThought !== false ? stripChainOfThought(rawReply) : String(rawReply)).trim();
-            if (!cleanReply) {
-                return { triggered: false, reason: 'empty_reply' };
+
+            if (statsDirty) {
+                await db.saveSettings({
+                    autonomy: {
+                        ...auto,
+                        runtimeStatsByScope: statsMap,
+                    },
+                });
             }
 
-            // Verify user is still on the same Tavern chat branch before writing
-            if (makeScope(getActiveCharacterState(), getActiveUserPersona()) !== scopeKey) {
-                return { triggered: false, reason: 'scope_changed' };
-            }
-
-            const rawMsgKey = `proactive:${floorKey}`;
-            const backendMessageId = `csy-st-v1:${rawMsgKey}`;
-            const ts = Date.now();
-
-            // Also persist into db.js messages store so seed() always includes it even if AetherOS_Data wasn't initialized yet
-            const contactId = targetChar.id.startsWith('st:npc:') ? targetChar.id.slice('st:npc:'.length) : '';
-            const threadKey = makeThreadScope(scopeKey, contactId);
-            await db.addMessage(threadKey, {
-                id: rawMsgKey,
-                role: 'assistant',
-                type: 'text',
-                content: cleanReply,
-                createdAt: ts,
-                meta: { source: 'st_floor_proactive', floor: lastIdx, speakerKey: targetChar.id },
-            });
-
-            await writeProactiveMessageToOriginalDb({
-                names,
-                charCard: targetChar,
-                content: cleanReply,
-                backendMessageId,
-                timestamp: ts,
-            });
-
-            // Update stats
-            const curDay = todayKey(ts);
-            const nextCount = (prevStat.day === curDay ? Number(prevStat.todayCount || 0) : 0) + 1;
-            statsMap[statKey] = {
-                lastAt: ts,
-                day: curDay,
-                todayCount: nextCount,
-                lastFloorKey: floorKey,
-                lastPreview: bounded(cleanReply, 60),
-            };
-            await db.saveSettings({
-                autonomy: {
-                    ...auto,
-                    runtimeStatsByScope: statsMap,
-                },
-            });
-
-            // Notify UI: wake open phone frame immediately or increment unread badge on butterfly orb
-            this.ui?.notifyProactiveMessage?.({
-                charId: targetChar.id,
-                charName: targetChar.name,
-                content: cleanReply,
-            });
-
-            return {
-                triggered: true,
-                charId: targetChar.id,
-                charName: targetChar.name,
-                content: cleanReply,
-                floor: lastIdx,
-            };
+            return results;
         } finally {
             this.inFlight = false;
         }
