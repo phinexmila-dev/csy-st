@@ -356,13 +356,19 @@ export function ChatSettingsPromptSection({ charId = '', charName = '' } = {}) {
     const [managing, setManaging] = React.useState(false);
     const [editing, setEditing] = React.useState(null);
 
+    const [loadErr, setLoadErr] = React.useState('');
+
     const load = React.useCallback(() => {
         let active = true;
+        setLoadErr('');
         const api = resolvePromptBridge();
-        if (!api) return () => { active = false; };
+        if (!api) {
+            setLoadErr('检测到旧版缓存脚本，请刷新酒馆页面后重试。');
+            return () => { active = false; };
+        }
         Promise.resolve().then(() => api.get(charId))
             .then(res => { if (active && res && typeof res === 'object') setData(res); })
-            .catch(() => {});
+            .catch(err => { if (active) setLoadErr(err?.message || '读取自定义 Prompt 失败'); });
         return () => { active = false; };
     }, [charId]);
 
@@ -384,7 +390,15 @@ export function ChatSettingsPromptSection({ charId = '', charName = '' } = {}) {
         }
     };
 
-    if (!data) return null;
+    if (!data) {
+        return jsxs('div', {
+            className: 'pt-2 border-t border-slate-100 space-y-1',
+            children: [
+                jsx('label', { className: 'text-xs font-bold text-slate-400 uppercase block', children: '自定义聊天 Prompt' }),
+                jsx('p', { className: 'text-[10px] text-slate-400', children: loadErr || '正在读取自定义 Prompt 设置…' }),
+            ],
+        });
+    }
 
     const presets = Array.isArray(data.presets) ? data.presets : [];
     const currentBinding = data.charBinding || '__inherit__';

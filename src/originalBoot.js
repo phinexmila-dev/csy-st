@@ -16,7 +16,7 @@ async function boot(){
  window.__csyStRoute=id=>{if(!hostRoutes.has(id))return false;env.close();return true;};
  window.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();env.close();}});
  // Explicit close is handled via the inner floating butterfly menu or Escape key (no accidental swipe-down exit).
- const data=await env.seed();const visible=new Set([...data.cards,...data.groups].map(x=>x.id));window.__csyStVisible=x=>x.id!=='preset-sully-v2'&&(!x.id.startsWith('st:')||visible.has(x.id));if(!env.alive())return;const {n:db}=await import('../original/assets/db-B4xun7Xq.js');await syncOriginalData(db,data,localStorage);if(!env.alive())return;await import('../original/assets/index-WxTN4I5u.js');
+ const data=await env.seed();const visible=new Set([...data.cards,...data.groups].map(x=>x.id));window.__csyStVisible=x=>x.id!=='preset-sully-v2'&&(!x.id.startsWith('st:')||visible.has(x.id));if(!env.alive())return;const {n:db}=await import('../original/assets/db-B4xun7Xq.js');await syncOriginalData(db,data,localStorage);if(!env.alive())return;await import('../original/assets/index-WxTN4I5u.js?v=15');
 }
 if(typeof window!=='undefined'&&typeof document!=='undefined'){
  boot().catch(e=>{const root=document.getElementById('root');if(!root)return;root.textContent='小手机未能启动：'+(e.message||'未知错误');const back=document.createElement('button');back.textContent='返回酒馆';back.onclick=()=>env?.close();root.append(back);console.error('[csy-st]',e);});
