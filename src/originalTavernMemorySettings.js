@@ -399,7 +399,7 @@ export default function TavernMemorySettings() {
                 children: [
                     toggleRow(
                         '小手机内启用 Regex 过滤',
-                        '仅影响小手机读取楼层，不会改动酒馆本身的 Regex 开关',
+                        '仅同步影响提示词的规则（已自动忽略「仅显示不修改」美化规则），不改动酒馆原开关',
                         data.applyStRegex,
                         v => update({ applyStRegex: v }),
                     ),
@@ -408,7 +408,7 @@ export default function TavernMemorySettings() {
                         onClick: () => setShowRegex(v => !v),
                         className: 'w-full flex items-center justify-between pt-2 border-t border-slate-100 text-xs font-medium text-teal-600',
                         children: [
-                            jsx('span', { children: `查看当前 Regex 规则（共 ${regexScripts.length} 条）` }),
+                            jsx('span', { children: `查看当前提示词 Regex 规则（共 ${regexScripts.length} 条）` }),
                             jsx('span', { children: showRegex ? '收起 ▲' : '展开 ▼' }),
                         ],
                     }),

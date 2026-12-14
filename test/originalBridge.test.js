@@ -10,7 +10,7 @@ import { hostData } from '../src/originalHostBridge.js';
 import { FloorProactiveEngine } from '../src/originalProactiveEngine.js';
 import { bindAccount, saveSettings, saveContact } from '../src/db.js';
 import { PhoneController, makeScope } from '../src/phoneController.js';
-import { getActiveCharacterState, getActiveUserPersona } from '../src/stBridge.js';
+import { getActiveCharacterState, getActiveUserPersona, getSTRegexScripts } from '../src/stBridge.js';
 import { OriginalPhoneUI } from '../src/originalPhoneUI.js';
 import { host, selectChat } from './fixtures.js';
 
@@ -970,6 +970,17 @@ test('hostData offline context preserves long floors (up to 200k), combines BaiB
         assert.ok(snap.text.includes('【结局关键伏笔：约定明天七点见】'), 'expected full long floor beyond 850 chars');
         assert.ok(!snap.text.includes('.card{color:red}'), 'expected <style> block stripped');
         assert.equal(snap.charLength, snap.text.length);
+
+        // Display-only ("markdownOnly && !promptOnly") regexes must be skipped by default
+        ctx.extensionSettings = {
+            regex: [
+                { id: 'rx_display', scriptName: '仅显示美化卡', findRegex: '/foo/g', replaceString: '<div>foo</div>', markdownOnly: true, promptOnly: false, disabled: false },
+                { id: 'rx_prompt', scriptName: '仅提示词清洗', findRegex: '/bar/g', replaceString: '', markdownOnly: false, promptOnly: true, disabled: false },
+                { id: 'rx_both', scriptName: '永久替换', findRegex: '/baz/g', replaceString: 'qux', markdownOnly: false, promptOnly: false, disabled: false },
+            ],
+        };
+        const promptRules = getSTRegexScripts();
+        assert.deepEqual(promptRules.map(r => r.id), ['rx_prompt', 'rx_both']);
     } finally {
         delete globalThis.SillyTavern;
         delete globalThis.STBaiBaiBook;

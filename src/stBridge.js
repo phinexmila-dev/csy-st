@@ -452,6 +452,7 @@ export function getSTRegexScripts(options = {}) {
     const ctx = getSTContext();
     if (!ctx) return [];
     const regexMod = options?.stModules?.regex || cachedRegexModule;
+    const includeDisplayOnly = Boolean(options?.includeDisplayOnly);
     const out = [];
     const seen = new Set();
 
@@ -460,6 +461,10 @@ export function getSTRegexScripts(options = {}) {
         for (let i = 0; i < list.length; i++) {
             const s = list[i];
             if (!s || typeof s !== 'object') continue;
+            const markdownOnly = Boolean(s.markdownOnly);
+            const promptOnly = Boolean(s.promptOnly);
+            // Skip display-only ("只显示不修改") regexes by default so beautification/HTML rules never clutter or corrupt phone prompts
+            if (!includeDisplayOnly && markdownOnly && !promptOnly) continue;
             const id = String(s.id || `${scope}_${i}_${s.scriptName || 'unnamed'}`);
             if (seen.has(id)) continue;
             seen.add(id);
@@ -470,8 +475,8 @@ export function getSTRegexScripts(options = {}) {
                 findRegex: String(s.findRegex || ''),
                 replaceString: String(s.replaceString ?? ''),
                 tavernDisabled: Boolean(s.disabled),
-                markdownOnly: Boolean(s.markdownOnly),
-                promptOnly: Boolean(s.promptOnly),
+                markdownOnly,
+                promptOnly,
                 placement: Array.isArray(s.placement) ? [...s.placement] : [],
                 minDepth: s.minDepth ?? null,
                 maxDepth: s.maxDepth ?? null,
