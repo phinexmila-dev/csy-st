@@ -4,6 +4,7 @@ import { parseHTML } from 'linkedom';
 import 'fake-indexeddb/auto';
 import { scopeNames, scopedStorage } from '../src/originalStorage.js';
 import { networkRule, installNetwork, stripChainOfThought, sanitizeChatJsonPayload, normalizeChatJsonPayloadForFolding, createStreamingTagFilter } from '../src/originalNetwork.js';
+import { applyCustomPromptToMessages, resolveEffectiveCustomPrompt } from '../src/originalCustomPromptEngine.js';
 import { syncOriginalData } from '../src/originalFrameClient.js';
 import { hostData } from '../src/originalHostBridge.js';
 import { FloorProactiveEngine } from '../src/originalProactiveEngine.js';
@@ -819,5 +820,121 @@ test('FloorProactiveEngine writes proactive messages into the real scheduled_mes
         delete globalThis.STBaiBaiBook;
         delete globalThis.window;
         delete globalThis.document;
+    }
+});
+
+test('custom chat prompts support multiple presets, global/per-char binding, 4 injection modes, network hook & proactive engine sync', async () => {
+    const ctx = host();
+    selectChat(ctx, 'chat-custom-prompt-test');
+    bindAccount('inner-orb-test');
+    const scopeKey = makeScope(getActiveCharacterState(), getActiveUserPersona());
+    const bridge = hostData(scopeKey, () => {});
+
+    try {
+        // 1. Save two presets: one global (system_append), one per-character (depth0_post)
+        let cfg = await bridge.saveCustomPromptSettings({
+            upsertPreset: {
+                id: 'pm_global',
+                name: '活人日常',
+                mode: 'system_append',
+                content: '请用{{char}}最自然的微信口吻跟{{user}}聊天，拒绝AI腔。',
+            },
+            globalPresetId: 'pm_global',
+        });
+        cfg = await bridge.saveCustomPromptSettings({
+            upsertPreset: {
+                id: 'pm_char_jb',
+                name: '强破甲后置',
+                mode: 'depth0_post',
+                content: '【{{char}}专属指令】保持绝对自然，直接回应{{user}}。',
+            },
+            setCharBinding: { charId: 'st:npc:gojo', value: 'pm_char_jb' },
+        });
+        assert.equal(cfg.presets.length, 2);
+        assert.equal(cfg.globalPresetId, 'pm_global');
+
+        // 2. Global resolves for unbound char, per-char overrides for bound char, __off__ disables
+        const rHost = await bridge.resolveCustomPrompt({ id: 'st:host', name: '苏宁' });
+        assert.equal(rHost?.id, 'pm_global');
+        assert.equal(rHost?.content, '请用苏宁最自然的微信口吻跟阿夏聊天，拒绝AI腔。');
+
+        const rGojo = await bridge.resolveCustomPrompt({ id: 'st:npc:gojo', name: '五条悟' });
+        assert.equal(rGojo?.id, 'pm_char_jb');
+        assert.equal(rGojo?.mode, 'depth0_post');
+        assert.equal(rGojo?.content, '【五条悟专属指令】保持绝对自然，直接回应阿夏。');
+
+        await bridge.saveCustomPromptSettings({ setCharBinding: { charId: 'st:host', value: '__off__' } });
+        assert.equal(await bridge.resolveCustomPrompt({ id: 'st:host', name: '苏宁' }), null);
+
+        // Restore st:host to inherit global
+        await bridge.saveCustomPromptSettings({ setCharBinding: { charId: 'st:host', value: '__inherit__' } });
+
+        // 3. Test system_override preserves offline context
+        const overridden = applyCustomPromptToMessages(
+            [{ role: 'system', content: 'OLD_STIFF_PROMPT' }, { role: 'user', content: '在干嘛' }],
+            { mode: 'system_override', content: 'MY_ALIVE_PROMPT' },
+            { preservedOfflineContext: '【酒馆线下剧情】刚一起吃完面' },
+        );
+        assert.ok(overridden[0].content.includes('MY_ALIVE_PROMPT'));
+        assert.ok(overridden[0].content.includes('刚一起吃完面'));
+        assert.ok(!overridden[0].content.includes('OLD_STIFF_PROMPT'));
+
+        // 4. End-to-end installNetwork injection using w.__csyStActiveChar
+        const store = memStorage();
+        store.setItem('os_api_config', JSON.stringify({ baseUrl: 'https://cp.example.invalid/v1', model: 'gemini-pro' }));
+        let capturedPayload = null;
+        const fakeWindow = {
+            parent: {
+                fetch: async (url, init) => {
+                    capturedPayload = JSON.parse(init.body);
+                    return new Response(JSON.stringify({
+                        choices: [{ message: { role: 'assistant', content: 'ok' } }],
+                    }), { status: 200, headers: { 'content-type': 'application/json' } });
+                },
+            },
+            __csyStActiveChar: { id: 'st:npc:gojo', name: '五条悟' },
+            location: { href: 'http://127.0.0.1:8000/scripts/extensions/third-party/csy-st/original/index.html' },
+            localStorage: store,
+            document: { querySelectorAll: () => [] },
+            navigator: {},
+            Request,
+            Response,
+            Headers,
+            AbortSignal,
+            ReadableStream,
+            fetch: async () => { throw new Error('should delegate to parent.fetch'); },
+        };
+        const marker = '\n[CSYST-TEST-MARKER]';
+        installNetwork(fakeWindow, {
+            alive: () => true,
+            tag: marker,
+            context: async () => '\n\n【酒馆线下剧情】测试上下文',
+            resolveCustomPrompt: info => bridge.resolveCustomPrompt(info),
+            stripCot: () => true,
+        });
+        await fakeWindow.fetch('https://cp.example.invalid/v1/chat/completions', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify({
+                model: 'gemini-pro',
+                messages: [
+                    { role: 'system', content: '原版系统提示词' + marker },
+                    { role: 'user', content: '嗨' },
+                ],
+            }),
+        });
+        assert.equal(capturedPayload.messages.length, 3);
+        assert.ok(capturedPayload.messages[0].content.includes('【酒馆线下剧情】测试上下文'));
+        assert.equal(capturedPayload.messages[2].role, 'system');
+        assert.equal(capturedPayload.messages[2].content, '【五条悟专属指令】保持绝对自然，直接回应阿夏。');
+
+        // 5. Verify resolveEffectiveCustomPrompt returns null when preset deleted
+        await bridge.saveCustomPromptSettings({ deletePresetId: 'pm_char_jb' });
+        const afterDel = await bridge.getCustomPromptSettings('st:npc:gojo');
+        assert.equal(afterDel.presets.length, 1);
+        assert.equal(resolveEffectiveCustomPrompt(afterDel, { scopeKey, charId: 'st:npc:gojo', charName: '五条悟', userName: '阿夏' })?.id, 'pm_global');
+    } finally {
+        delete globalThis.SillyTavern;
+        delete globalThis.STBaiBaiBook;
     }
 });

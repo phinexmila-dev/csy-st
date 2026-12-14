@@ -1,7 +1,7 @@
 // Runs only from original/index.html before the original program and before opening its database.
-import {installStorage} from './originalStorage.js?v=14';
-import {installNetwork} from './originalNetwork.js?v=14';
-import {syncOriginalData} from './originalFrameClient.js?v=14';
+import {installStorage} from './originalStorage.js?v=15';
+import {installNetwork} from './originalNetwork.js?v=15';
+import {syncOriginalData} from './originalFrameClient.js?v=15';
 const env=typeof window!=='undefined'?window.frameElement?.__csyStEnvironment:null;
 async function boot(){
  if(!env?.alive())throw Error('请从酒馆的蝴蝶入口打开 CSY 小手机。');
@@ -11,6 +11,7 @@ async function boot(){
  installNetwork(window,{...env,tag});window.__csyStExit=env.close;
  window.__csyStMemorySettings={get:env.getMemorySettings,save:env.saveMemorySettings,label:()=>env.memoryLabel?.()||'柏宝书'};
  window.__csyStAgentSettings={get:env.getAgentSettings,save:env.saveAgentSettings};
+ window.__csyStCustomPromptSettings={get:env.getCustomPromptSettings,save:env.saveCustomPromptSettings,label:()=>env.customPromptLabel?.()||'原生'};
  const hostRoutes=new Set(['date','theater','story_phone','chatgpt','claude','gemini','bus_realtime','express_tracking','hot_search','xhs_stock','xhs_free_roam']);
  window.__csyStRoute=id=>{if(!hostRoutes.has(id))return false;env.close();return true;};
  window.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();env.close();}});

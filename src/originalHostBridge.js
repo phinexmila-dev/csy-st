@@ -3,14 +3,24 @@ import { getActiveCharacterState, getActiveUserPersona, getRecentSTFloors, getAc
 import { makeThreadScope } from './phoneController.js';
 import { readBaiBaiOfflineContext } from './baibaiBridge.js';
 import { getAutonomyCharactersForScope } from './originalProactiveEngine.js';
+import {
+    normalizeCustomPromptsState,
+    normalizePromptPreset,
+    getCharBindingValue,
+    resolveEffectiveCustomPrompt,
+} from './originalCustomPromptEngine.js';
 const bounded=(s,n)=>String(s??'').slice(0,n);
 // This object is exposed only to the pinned local document. We never use cross-origin postMessage or forward ST credentials.
 export function hostData(scope,guard){
  let stripCotEnabled=true;
  let cachedOfflineSource='baibai';
+ let cachedCustomPromptLabel='原生';
  db.getSettings().then(s=>{
     stripCotEnabled=s?.sync?.stripChainOfThought!==false;
     cachedOfflineSource=s?.sync?.offlineSource==='st_native'?'st_native':'baibai';
+    const cp=normalizeCustomPromptsState(s?.customPrompts);
+    const gp=cp.presets.find(p=>p.id===cp.globalPresetId);
+    cachedCustomPromptLabel=gp?gp.name:(cp.presets.length?`${cp.presets.length} 套预设`:'原生');
  }).catch(()=>{});
  async function seed(){
     guard();const char=getActiveCharacterState(),user=getActiveUserPersona();
@@ -199,5 +209,85 @@ export function hostData(scope,guard){
     await db.saveSettings({autonomy:nextAuto});
     return getAgentSettings();
  }
- return {seed,context,stripCot:()=>stripCotEnabled,getMemorySettings,saveMemorySettings,getAgentSettings,saveAgentSettings,memoryLabel:()=>cachedOfflineSource==='st_native'?'酒馆楼层':'柏宝书'};
+ async function getCustomPromptSettings(charId=''){
+    guard();
+    const s=await db.getSettings();guard();
+    const cp=normalizeCustomPromptsState(s.customPrompts);
+    const gp=cp.presets.find(p=>p.id===cp.globalPresetId);
+    cachedCustomPromptLabel=gp?gp.name:(cp.presets.length?`${cp.presets.length} 套预设`:'原生');
+    return {
+        ...cp,
+        charBinding:charId?getCharBindingValue(cp,{scopeKey:scope,charId}):'__inherit__',
+    };
+ }
+ async function saveCustomPromptSettings(patch={}){
+    guard();
+    const current=await db.getSettings();guard();
+    const cp=normalizeCustomPromptsState(current.customPrompts);
+    let presets=[...cp.presets];
+    let globalPresetId=cp.globalPresetId;
+    let applyToProactive=cp.applyToProactive;
+    const charBindings={...cp.charBindings};
+
+    if(typeof patch.applyToProactive==='boolean'){
+        applyToProactive=patch.applyToProactive;
+    }
+    if(patch.upsertPreset&&typeof patch.upsertPreset==='object'){
+        const norm=normalizePromptPreset(patch.upsertPreset);
+        if(norm){
+            const idx=presets.findIndex(p=>p.id===norm.id);
+            if(idx>=0)presets[idx]=norm;
+            else presets.unshift(norm);
+            if(patch.bindNewToCharId){
+                charBindings[`${scope}::${patch.bindNewToCharId}`]=norm.id;
+            }
+        }
+    }
+    if(Array.isArray(patch.importPresets)){
+        for(const raw of patch.importPresets){
+            const norm=normalizePromptPreset(raw);
+            if(!norm)continue;
+            const idx=presets.findIndex(p=>p.id===norm.id);
+            if(idx>=0)presets[idx]=norm;
+            else presets.unshift(norm);
+        }
+    }
+    if(typeof patch.deletePresetId==='string'&&patch.deletePresetId){
+        presets=presets.filter(p=>p.id!==patch.deletePresetId);
+        if(globalPresetId===patch.deletePresetId)globalPresetId='';
+        for(const [k,v] of Object.entries(charBindings)){
+            if(v===patch.deletePresetId)delete charBindings[k];
+        }
+    }
+    if(typeof patch.globalPresetId==='string'){
+        globalPresetId=presets.some(p=>p.id===patch.globalPresetId)?patch.globalPresetId:'';
+    }
+    if(patch.setCharBinding&&typeof patch.setCharBinding.charId==='string'&&patch.setCharBinding.charId){
+        const key=`${scope}::${patch.setCharBinding.charId}`;
+        const val=String(patch.setCharBinding.value||'__inherit__').trim();
+        if(val==='__inherit__'||val===''){
+            delete charBindings[key];
+            delete charBindings[patch.setCharBinding.charId];
+        }else if(val==='__off__'||presets.some(p=>p.id===val)){
+            charBindings[key]=val;
+        }
+    }
+
+    const nextCp=normalizeCustomPromptsState({globalPresetId,applyToProactive,presets,charBindings});
+    await db.saveSettings({customPrompts:nextCp});
+    return getCustomPromptSettings(patch.charId||patch.setCharBinding?.charId||'');
+ }
+ async function resolveCustomPrompt(charInfo={}){
+    guard();
+    const s=await db.getSettings();guard();
+    const user=getActiveUserPersona();
+    const char=getActiveCharacterState();
+    return resolveEffectiveCustomPrompt(s.customPrompts,{
+        scopeKey:scope,
+        charId:String(charInfo?.id||''),
+        charName:String(charInfo?.name||char.name||''),
+        userName:String(user?.name||'User'),
+    });
+ }
+ return {seed,context,stripCot:()=>stripCotEnabled,getMemorySettings,saveMemorySettings,getAgentSettings,saveAgentSettings,getCustomPromptSettings,saveCustomPromptSettings,resolveCustomPrompt,memoryLabel:()=>cachedOfflineSource==='st_native'?'酒馆楼层':'柏宝书',customPromptLabel:()=>cachedCustomPromptLabel};
 }

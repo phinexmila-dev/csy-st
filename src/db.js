@@ -76,6 +76,12 @@ export const DEFAULT_SETTINGS = {
         allowedCharMap: {},
         runtimeStatsByScope: {},
     },
+    customPrompts: {
+        globalPresetId: '',
+        applyToProactive: true,
+        presets: [],
+        charBindings: {},
+    },
     behavior: {
         autoReplyOnSend: false,
         enableInnerVoice: true,
@@ -222,7 +228,7 @@ async function idbGetByCharKey(storeName, charKey) {
     });
 }
 
-const REPLACE_MAP_KEYS = new Set(['phoneRegexOverrides', 'phoneUnhiddenFloorsByScope', 'allowedCharMap', 'runtimeStatsByScope']);
+const REPLACE_MAP_KEYS = new Set(['phoneRegexOverrides', 'phoneUnhiddenFloorsByScope', 'allowedCharMap', 'runtimeStatsByScope', 'charBindings']);
 
 function sanitizePlainMap(source) {
     const out = {};

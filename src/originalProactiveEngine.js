@@ -4,6 +4,7 @@ import { readBaiBaiOfflineContext } from './baibaiBridge.js';
 import { makeScope, makeThreadScope } from './phoneController.js';
 import { scopeNames, scopedStorage } from './originalStorage.js';
 import { stripChainOfThought, sanitizeChatJsonPayload, extractChainOfThought, normalizeChatJsonPayloadForFolding } from './originalNetwork.js';
+import { resolveEffectiveCustomPrompt, applyCustomPromptToMessages } from './originalCustomPromptEngine.js';
 import { buildEndpointUrl } from './apiClient.js';
 
 const bounded = (s, n) => String(s ?? '').slice(0, n);
@@ -552,7 +553,7 @@ export class FloorProactiveEngine {
                     `【要求】\n1. 这是该楼剧情刚结束时你主动在手机上发给 ${userName} 的消息（例如对刚才经历的事延续互动、关心、吐槽、分享念头或日常问候）。\n2. 只输出你发送的消息正文（1~2句自然口语，不要带角色名前缀、引号、旁白动作描写或思考过程）。`,
                 ].filter(Boolean).join('\n\n');
 
-                const apiMessages = [
+                let apiMessages = [
                     { role: 'system', content: sysPrompt },
                     ...recentOnline.slice(-6).map(m => ({ role: m.role, content: bounded(m.content, 400) })),
                     {
@@ -560,6 +561,23 @@ export class FloorProactiveEngine {
                         content: `（系统提示：酒馆第 ${lastIdx} 楼剧情已结束，请以 ${targetChar.name} 的身份主动给 ${userName} 发一条手机消息。）`,
                     },
                 ];
+
+                if (settings.customPrompts?.applyToProactive !== false) {
+                    const resolvedPrompt = resolveEffectiveCustomPrompt(settings.customPrompts, {
+                        scopeKey,
+                        charId: targetChar.id,
+                        charName: targetChar.name,
+                        userName,
+                    });
+                    if (resolvedPrompt) {
+                        const preservedOffline = offlineSections.length
+                            ? `【酒馆刚才发生的线下剧情参考（只读）】\n${offlineSections.join('\n\n')}\n\n【刚才最新一楼的剧情】\n${latestFloorFilteredText}`
+                            : `【刚才最新一楼的剧情】\n${latestFloorFilteredText}`;
+                        apiMessages = applyCustomPromptToMessages(apiMessages, resolvedPrompt, {
+                            preservedOfflineContext: preservedOffline,
+                        });
+                    }
+                }
 
                 try {
                     const res = await this.fetchImpl(endpoint, {

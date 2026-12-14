@@ -1,3 +1,4 @@
+import { applyCustomPromptToPayload } from './originalCustomPromptEngine.js';
 // Limit the trusted embedded app's programmatic network to its assets and the model services
 // configured in the PHONE. A root-relative model URL must never turn into a Tavern API call.
 const cfgKeys=['os_main_chat_provider_config','os_api_config','os_sub_api_config','os_sub_api_pool','os_tts_config','os_stt_config','os_image_generation_config','os_image_generation_config_draft'];
@@ -400,6 +401,17 @@ export function installNetwork(w,env){
         if(!/(?:\/chat\/completions|\/responses|\/messages|:streamGenerateContent|:generateContent)\/?$/i.test(u.pathname)||![...bases(llmStore)].some(v=>fits(v,u)))throw Error('未向非聊天服务发送酒馆剧情。');
         const ext=await env.context();if(!env.alive())throw new DOMException('会话已改变','AbortError');
         providerBodyText=text.split(encoded).join(JSON.stringify(ext).slice(1,-1));
+        if(typeof env.resolveCustomPrompt==='function'){
+          const customPrompt=await env.resolveCustomPrompt(w.__csyStActiveChar||{});
+          if(!env.alive())throw new DOMException('会话已改变','AbortError');
+          if(customPrompt?.content){
+            try{
+              const parsed=JSON.parse(providerBodyText);
+              const nextPayload=applyCustomPromptToPayload(parsed,customPrompt,{preservedOfflineContext:ext});
+              providerBodyText=JSON.stringify(nextPayload);
+            }catch{}
+          }
+        }
         req=new w.Request(req,{body:providerBodyText});
       }else{
         providerBodyText=text;
