@@ -1,6 +1,6 @@
 import {scopeNames} from './originalStorage.js';
 import {hostData} from './originalHostBridge.js';
-const entryUrl=new URL('../original/index.html?v=16',import.meta.url);
+const entryUrl=new URL('../original/index.html?v=17',import.meta.url);
 const entry=entryUrl.href;
 const butterfly=new URL('../original/assets/chuanjian/home-entry-butterfly.png',import.meta.url);
 const MINI_ASPECT=1.85;

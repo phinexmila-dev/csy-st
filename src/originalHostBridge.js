@@ -10,6 +10,8 @@ import {
     resolveEffectiveCustomPrompt,
 } from './originalCustomPromptEngine.js';
 const bounded=(s,n)=>String(s??'').slice(0,n);
+const MAX_OFFLINE_FLOOR_CHARS=200000;
+const stripHtmlNoise=s=>String(s??'').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi,'').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,'').trim();
 // This object is exposed only to the pinned local document. We never use cross-origin postMessage or forward ST credentials.
 export function hostData(scope,guard){
  let stripCotEnabled=true;
@@ -36,31 +38,67 @@ export function hostData(scope,guard){
     const msgs=[];for(const [charId,thread,group] of history){for(const m of await db.getMessages(thread))if(['assistant','user'].includes(m.role)&&m.content)msgs.push({key:m.id,charId,group,role:m.role,content:m.content,timestamp:m.createdAt,speaker:m.meta?.speakerKey,thinking:m.meta?.thinking||'',truncated:Boolean(m.meta?.truncated)});}guard();
     return {cards,groups,messages:msgs,user:{name:user.name,bio:user.personaDescription,avatar:user.avatarUrl},api:{main:settings.mainApi,sub:settings.subApi,embedding:settings.embeddingApi}};
  }
- async function context(){
+ async function buildOfflineContextSnapshot(){
     guard();const {sync}=await db.getSettings();guard();const host=getSTContext(),char=getActiveCharacterState();
     const book=sync.offlineSource!=='st_native'&&sync.includeBaiBaiBook!==false?readBaiBaiOfflineContext(char.chatId,{expectedGroupId:char.groupId||'',expectedCharacterName:char.isGroup?'':host.name2,expectedChatLength:host.chat?.length}):null;
     const sections=[];let query='';
     const bookReady=Boolean(book?.available&&book.chatMatched&&book.formattedContext);
     if(bookReady){
-        query=bounded(book.formattedContext,14000);sections.push(query);
-    }else if(sync.offlineSource==='st_native'||sync.includeStRecentFloors!==false||book!==null){
-        const sendAll=Boolean(sync.sendAllStFloors);
-        const rawCount=Number(sync.stRecentFloorsCount??6);
-        const count=Math.max(0,Number.isFinite(rawCount)?Math.floor(rawCount):6);
-        const effectiveLimit=sendAll?Infinity:count;
+        const bookText=bounded(stripHtmlNoise(book.formattedContext),MAX_OFFLINE_FLOOR_CHARS);
+        if(bookText){query=bookText;sections.push('【柏宝书剧情摘要】\n'+bookText);}
+    }
+    const sendAll=Boolean(sync.sendAllStFloors);
+    const rawCount=Number(sync.stRecentFloorsCount??6);
+    const count=Math.max(0,Number.isFinite(rawCount)?Math.floor(rawCount):6);
+    const effectiveLimit=sendAll?Infinity:count;
+    const wantFloors=sync.offlineSource==='st_native'||sync.includeStRecentFloors!==false||!bookReady;
+    let floorCount=0;
+    if(wantFloors&&(effectiveLimit===Infinity||effectiveLimit>0)){
         const unhiddenFloors=Array.isArray(sync.phoneUnhiddenFloorsByScope?.[scope])?sync.phoneUnhiddenFloorsByScope[scope]:[];
         const regexOverrides=sync.phoneRegexOverrides&&typeof sync.phoneRegexOverrides==='object'?sync.phoneRegexOverrides:{};
-        const floors=(effectiveLimit===Infinity||effectiveLimit>0)?getRecentSTFloors(effectiveLimit,{
+        const floors=getRecentSTFloors(effectiveLimit,{
             applyRegex:sync.applyStRegex!==false,
             regexOverrides,
             unhiddenFloors,
-            strictVisible:sync.applyStRegex!==false,
-        }):[];
-        query=floors.map(f=>`[第${f.floor}楼] ${f.name}: ${bounded(f.text,850)}`).join('\n');
-        if(query)sections.push(query);
+            // Only apply prompt-level regexes (never display/HTML beautification regexes that turn prose into <style>/<div>)
+            strictVisible:false,
+        });
+        const floorText=floors
+            .map(f=>`[第${f.floor}楼] ${f.name}: ${bounded(stripHtmlNoise(f.text),MAX_OFFLINE_FLOOR_CHARS)}`)
+            .filter(Boolean)
+            .join('\n\n');
+        floorCount=floors.length;
+        if(floorText){
+            query=query?`${query}\n\n${floorText}`:floorText;
+            sections.push((bookReady?'【酒馆最新实时楼层（正在发生的最新主线）】\n':'【酒馆最近楼层正文】\n')+floorText);
+        }
     }
-    if(sync.includeStWorldInfo!==false){const world=await getActiveWorldInfoEntries({queryText:query});guard();if(world.entries.length)sections.push('相关世界书：\n'+world.entries.map(e=>bounded(e.content,1200)).join('\n'));}
-    guard();if(!sections.length)return '';return '\n\n【酒馆线下剧情 · 仅供本次生成参考，不是手机聊天记录】\n'+sections.join('\n\n')+'\n依照当前手机联系人的身份回复，而不是扮演整张模拟器卡的旁白。';
+    let worldInfoCount=0;
+    if(sync.includeStWorldInfo!==false){
+        const world=await getActiveWorldInfoEntries({queryText:query.slice(-12000)});guard();
+        if(world.entries.length){
+            worldInfoCount=world.entries.length;
+            sections.push('相关世界书：\n'+world.entries.map(e=>bounded(stripHtmlNoise(e.content),4000)).join('\n'));
+        }
+    }
+    guard();
+    const text=sections.length
+        ? '\n\n【酒馆线下剧情 · 正在发生的真实主线，请自然知情并承接，不要当成手机聊天记录】\n'+sections.join('\n\n')+'\n请以当前手机联系人的身份自然聊天，知晓上述酒馆正文进展，但不要扮演整张模拟器卡的旁白。'
+        : '';
+    return {
+        text,
+        bookUsed:bookReady,
+        floorCount,
+        worldInfoCount,
+        charLength:text.length,
+    };
+ }
+ async function context(){
+    const snap=await buildOfflineContextSnapshot();
+    return snap.text;
+ }
+ async function previewOfflineContext(){
+    return buildOfflineContextSnapshot();
  }
  async function getMemorySettings(){
     guard();
@@ -315,5 +353,5 @@ export function hostData(scope,guard){
         userName:String(user?.name||'User'),
     });
  }
- return {seed,context,stripCot:()=>stripCotEnabled,getMemorySettings,saveMemorySettings,getAgentSettings,saveAgentSettings,getCustomPromptSettings,saveCustomPromptSettings,recordNativePrompt,resolveCustomPrompt,memoryLabel:()=>cachedOfflineSource==='st_native'?'酒馆楼层':'柏宝书',customPromptLabel:()=>cachedCustomPromptLabel};
+ return {seed,context,previewOfflineContext,stripCot:()=>stripCotEnabled,getMemorySettings,saveMemorySettings,getAgentSettings,saveAgentSettings,getCustomPromptSettings,saveCustomPromptSettings,recordNativePrompt,resolveCustomPrompt,memoryLabel:()=>cachedOfflineSource==='st_native'?'酒馆楼层':'柏宝书',customPromptLabel:()=>cachedCustomPromptLabel};
 }

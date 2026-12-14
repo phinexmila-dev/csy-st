@@ -948,3 +948,30 @@ test('custom chat prompts support multiple presets, global/per-char binding, 4 i
         delete globalThis.STBaiBaiBook;
     }
 });
+
+test('hostData offline context preserves long floors (up to 200k), combines BaiBaiBook + custom recent floors, strips <style>, and exposes previewOfflineContext', async () => {
+    const ctx = host();
+    selectChat(ctx, 'chat-offline-preview-test');
+    bindAccount('inner-orb-test');
+    const longProse = '长正文剧情开头，' + '雨夜屋檐下的对话细节。'.repeat(220) + '【结局关键伏笔：约定明天七点见】';
+    ctx.chat.push({
+        name: '苏宁',
+        is_user: false,
+        mes: `<style>.card{color:red}</style>${longProse}`,
+    });
+    const scopeKey = makeScope(getActiveCharacterState(), getActiveUserPersona());
+    const bridge = hostData(scopeKey, () => {});
+    try {
+        await bridge.saveMemorySettings({ offlineSource: 'baibai', sendAllStFloors: false, stRecentFloorsCount: 2, applyStRegex: true });
+        const snap = await bridge.previewOfflineContext();
+        assert.equal(snap.bookUsed, true);
+        assert.equal(snap.floorCount, 2);
+        assert.ok(snap.text.includes('OFFLINE-book-shop'), 'expected BaiBaiBook summary');
+        assert.ok(snap.text.includes('【结局关键伏笔：约定明天七点见】'), 'expected full long floor beyond 850 chars');
+        assert.ok(!snap.text.includes('.card{color:red}'), 'expected <style> block stripped');
+        assert.equal(snap.charLength, snap.text.length);
+    } finally {
+        delete globalThis.SillyTavern;
+        delete globalThis.STBaiBaiBook;
+    }
+});

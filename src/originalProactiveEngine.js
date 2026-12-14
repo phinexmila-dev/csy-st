@@ -8,6 +8,8 @@ import { resolveEffectiveCustomPrompt, applyCustomPromptToMessages } from './ori
 import { buildEndpointUrl } from './apiClient.js';
 
 const bounded = (s, n) => String(s ?? '').slice(0, n);
+const MAX_OFFLINE_FLOOR_CHARS = 200000;
+const stripHtmlNoise = s => String(s ?? '').replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '').trim();
 const PROACTIVE_MAX_TOKENS_FLOOR = 10000;
 const PROACTIVE_MAX_CONCURRENCY = 3;
 
@@ -464,28 +466,34 @@ export class FloorProactiveEngine {
                 : {};
             const floorLimit = sync.sendAllStFloors
                 ? Infinity
-                : Math.max(1, Number(sync.stRecentFloorsCount ?? 6) || 6);
-            const visibleFloors = getRecentSTFloors(floorLimit, {
-                applyRegex: sync.applyStRegex !== false,
-                regexOverrides,
-                unhiddenFloors,
-                strictVisible: sync.applyStRegex !== false,
-            });
+                : Math.max(0, Number(sync.stRecentFloorsCount ?? 6) || 0);
+            const visibleFloors = (floorLimit === Infinity || floorLimit > 0)
+                ? getRecentSTFloors(floorLimit, {
+                    applyRegex: sync.applyStRegex !== false,
+                    regexOverrides,
+                    unhiddenFloors,
+                    strictVisible: false,
+                })
+                : [];
             const newestVisible = visibleFloors[visibleFloors.length - 1];
             const latestFloorFilteredText = newestVisible
-                ? `[第${newestVisible.floor}楼] ${newestVisible.name}: ${bounded(newestVisible.text, 1200)}`
-                : `[第${lastIdx}楼] ${lastMsg.name || candidates[0].name}: ${bounded(rawFloorText, 1200)}`;
+                ? `[第${newestVisible.floor}楼] ${newestVisible.name}: ${bounded(stripHtmlNoise(newestVisible.text), MAX_OFFLINE_FLOOR_CHARS)}`
+                : `[第${lastIdx}楼] ${lastMsg.name || candidates[0].name}: ${bounded(stripHtmlNoise(rawFloorText), MAX_OFFLINE_FLOOR_CHARS)}`;
 
             const offlineSections = [];
             if (bookReady) {
-                offlineSections.push(bounded(book.formattedContext, 8000));
-            } else if (visibleFloors.length) {
-                offlineSections.push(visibleFloors.map(f => `[第${f.floor}楼] ${f.name}: ${bounded(f.text, 700)}`).join('\n'));
+                offlineSections.push('【柏宝书剧情摘要】\n' + bounded(stripHtmlNoise(book.formattedContext), MAX_OFFLINE_FLOOR_CHARS));
+            }
+            if (visibleFloors.length) {
+                offlineSections.push(
+                    (bookReady ? '【酒馆最新实时楼层】\n' : '【酒馆最近楼层正文】\n')
+                    + visibleFloors.map(f => `[第${f.floor}楼] ${f.name}: ${bounded(stripHtmlNoise(f.text), MAX_OFFLINE_FLOOR_CHARS)}`).join('\n\n'),
+                );
             }
             if (sync.includeStWorldInfo !== false) {
-                const wi = await getActiveWorldInfoEntries({ queryText: latestFloorFilteredText });
+                const wi = await getActiveWorldInfoEntries({ queryText: latestFloorFilteredText.slice(-8000) });
                 if (wi.entries.length) {
-                    offlineSections.push('相关世界书：\n' + wi.entries.slice(0, 8).map(e => bounded(e.content, 800)).join('\n'));
+                    offlineSections.push('相关世界书：\n' + wi.entries.slice(0, 12).map(e => bounded(stripHtmlNoise(e.content), 4000)).join('\n'));
                 }
             }
 

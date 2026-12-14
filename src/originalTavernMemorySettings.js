@@ -22,6 +22,7 @@ function resolveBridge() {
             return {
                 get: env.getMemorySettings,
                 save: env.saveMemorySettings,
+                preview: env.previewOfflineContext,
                 label: () => env.memoryLabel?.() || '柏宝书',
             };
         }
@@ -48,6 +49,26 @@ export default function TavernMemorySettings() {
     const [errorText, setErrorText] = React.useState('');
     const [showRegex, setShowRegex] = React.useState(false);
     const [showHidden, setShowHidden] = React.useState(false);
+    const [showPreview, setShowPreview] = React.useState(false);
+    const [previewData, setPreviewData] = React.useState(null);
+    const [previewLoading, setPreviewLoading] = React.useState(false);
+
+    const loadPreview = React.useCallback(async () => {
+        const api = resolveBridge();
+        if (!api || typeof api.preview !== 'function') {
+            setPreviewData({ text: '', error: '当前环境暂不支持预览，请刷新酒馆页面。' });
+            return;
+        }
+        setPreviewLoading(true);
+        try {
+            const res = await Promise.resolve().then(() => api.preview());
+            setPreviewData(res || { text: '', floorCount: 0, worldInfoCount: 0, bookUsed: false, charLength: 0 });
+        } catch (err) {
+            setPreviewData({ text: '', error: err?.message || '读取预览失败' });
+        } finally {
+            setPreviewLoading(false);
+        }
+    }, []);
 
     const load = React.useCallback(() => {
         let active = true;
@@ -202,8 +223,8 @@ export default function TavernMemorySettings() {
                     jsx('div', { className: 'text-xs font-medium text-slate-500 px-1', children: '线下记忆来源（二选一）' }),
                     modeOption(
                         'baibai',
-                        '柏宝书',
-                        '优先读取柏宝书摘要与快照；若未开启柏宝书或当前存档尚无摘要，自动改发酒馆当前可见楼层。',
+                        '柏宝书 + 实时楼层互补',
+                        '读取柏宝书摘要与快照，并同步附带下方自定义的酒馆最新实时楼层（楼层数填 0 则仅发柏宝书）。',
                     ),
                     modeOption(
                         'st_native',
@@ -230,7 +251,7 @@ export default function TavernMemorySettings() {
                                 jsxs('div', {
                                     children: [
                                         jsx('div', { className: 'text-sm font-medium text-slate-700', children: '附带最近可见楼层数' }),
-                                        jsx('div', { className: 'text-xs text-slate-400 mt-0.5', children: '不设上限，填 0 表示不附带楼层' }),
+                                        jsx('div', { className: 'text-xs text-slate-400 mt-0.5', children: '柏宝书与原生模式均生效，单楼支持 20 万字；填 0 表示不附带楼层' }),
                                     ],
                                 }),
                                 jsx('input', {
@@ -272,6 +293,83 @@ export default function TavernMemorySettings() {
                         data.stripChainOfThought,
                         v => update({ stripChainOfThought: v }),
                     ),
+                ],
+            }),
+
+            // Live preview of actual injected Tavern offline context
+            jsxs('div', {
+                className: 'bg-white/70 backdrop-blur-sm rounded-2xl px-4 py-3 shadow-sm border border-white/60 space-y-2',
+                children: [
+                    jsxs('div', {
+                        className: 'flex items-center justify-between gap-2',
+                        children: [
+                            jsxs('div', {
+                                className: 'min-w-0',
+                                children: [
+                                    jsx('div', { className: 'text-sm font-medium text-slate-700', children: '预览实际读到的酒馆正文' }),
+                                    jsx('div', { className: 'text-xs text-slate-400 mt-0.5', children: '直接查看小手机发给 AI 的真实线下剧情与字数，排查是否被正则切空' }),
+                                ],
+                            }),
+                            jsxs('div', {
+                                className: 'flex items-center gap-1.5 shrink-0',
+                                children: [
+                                    showPreview ? jsx('button', {
+                                        type: 'button',
+                                        disabled: previewLoading,
+                                        onClick: () => loadPreview(),
+                                        className: 'px-2.5 py-1 rounded-lg bg-teal-50 text-teal-700 text-xs font-medium',
+                                        children: previewLoading ? '刷新中…' : '刷新',
+                                    }) : null,
+                                    jsx('button', {
+                                        type: 'button',
+                                        onClick: () => {
+                                            const next = !showPreview;
+                                            setShowPreview(next);
+                                            if (next) loadPreview();
+                                        },
+                                        className: 'px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600 text-xs font-medium',
+                                        children: showPreview ? '收起 ▲' : '预览 ▼',
+                                    }),
+                                ],
+                            }),
+                        ],
+                    }),
+                    showPreview ? jsxs('div', {
+                        className: 'space-y-2 pt-1',
+                        children: [
+                            previewData ? jsxs('div', {
+                                className: 'flex flex-wrap gap-1.5 text-[11px]',
+                                children: [
+                                    jsx('span', {
+                                        className: `px-2 py-0.5 rounded-full ${previewData.bookUsed ? 'bg-teal-100 text-teal-700' : 'bg-slate-100 text-slate-500'}`,
+                                        children: previewData.bookUsed ? '柏宝书已接入' : '未用柏宝书',
+                                    }),
+                                    jsx('span', {
+                                        className: 'px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700',
+                                        children: `实时楼层 ${previewData.floorCount ?? 0} 楼`,
+                                    }),
+                                    jsx('span', {
+                                        className: 'px-2 py-0.5 rounded-full bg-amber-50 text-amber-700',
+                                        children: `世界书 ${previewData.worldInfoCount ?? 0} 条`,
+                                    }),
+                                    jsx('span', {
+                                        className: 'px-2 py-0.5 rounded-full bg-slate-100 text-slate-600',
+                                        children: `共 ${previewData.charLength ?? 0} 字`,
+                                    }),
+                                ],
+                            }) : null,
+                            previewData?.error
+                                ? jsx('div', { className: 'text-xs text-rose-500', children: previewData.error })
+                                : jsx('textarea', {
+                                    readOnly: true,
+                                    rows: 9,
+                                    value: previewLoading
+                                        ? '正在读取当前酒馆上下文…'
+                                        : (previewData?.text || '（当前没有读到任何酒馆线下正文：请检查是否打开了酒馆聊天、楼层数是否大于 0，或上方 Regex 规则是否把正文过滤空了）'),
+                                    className: 'w-full rounded-xl border border-slate-200 bg-slate-50/90 p-2.5 text-[11px] font-mono text-slate-600 leading-relaxed outline-none resize-y',
+                                }),
+                        ],
+                    }) : null,
                 ],
             }),
 
