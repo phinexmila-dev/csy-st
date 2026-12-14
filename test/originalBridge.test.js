@@ -905,10 +905,15 @@ test('custom chat prompts support multiple presets, global/per-char binding, 4 i
             fetch: async () => { throw new Error('should delegate to parent.fetch'); },
         };
         const marker = '\n[CSYST-TEST-MARKER]';
+        let recordedNative = null;
         installNetwork(fakeWindow, {
             alive: () => true,
             tag: marker,
             context: async () => '\n\n【酒馆线下剧情】测试上下文',
+            recordNativePrompt: async info => {
+                recordedNative = info;
+                await bridge.recordNativePrompt(info);
+            },
             resolveCustomPrompt: info => bridge.resolveCustomPrompt(info),
             stripCot: () => true,
         });
@@ -927,6 +932,11 @@ test('custom chat prompts support multiple presets, global/per-char binding, 4 i
         assert.ok(capturedPayload.messages[0].content.includes('【酒馆线下剧情】测试上下文'));
         assert.equal(capturedPayload.messages[2].role, 'system');
         assert.equal(capturedPayload.messages[2].content, '【五条悟专属指令】保持绝对自然，直接回应阿夏。');
+        assert.equal(recordedNative?.text, '原版系统提示词');
+        assert.equal(recordedNative?.charName, '五条悟');
+        const withNative = await bridge.getCustomPromptSettings('st:npc:gojo');
+        assert.equal(withNative.lastNativePrompt, '原版系统提示词');
+        assert.equal(withNative.lastNativePromptChar, '五条悟');
 
         // 5. Verify resolveEffectiveCustomPrompt returns null when preset deleted
         await bridge.saveCustomPromptSettings({ deletePresetId: 'pm_char_jb' });

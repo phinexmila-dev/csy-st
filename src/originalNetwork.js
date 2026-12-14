@@ -1,4 +1,4 @@
-import { applyCustomPromptToPayload } from './originalCustomPromptEngine.js';
+import { applyCustomPromptToPayload, extractNativeSystemPromptFromPayload } from './originalCustomPromptEngine.js';
 // Limit the trusted embedded app's programmatic network to its assets and the model services
 // configured in the PHONE. A root-relative model URL must never turn into a Tavern API call.
 const cfgKeys=['os_main_chat_provider_config','os_api_config','os_sub_api_config','os_sub_api_pool','os_tts_config','os_stt_config','os_image_generation_config','os_image_generation_config_draft'];
@@ -400,6 +400,15 @@ export function installNetwork(w,env){
         const u=new URL(req.url);const llmStore={getItem:k=>['os_main_chat_provider_config','os_api_config','os_sub_api_config','os_sub_api_pool','sub_api_base_url'].includes(k)?w.localStorage.getItem(k):null};
         if(!/(?:\/chat\/completions|\/responses|\/messages|:streamGenerateContent|:generateContent)\/?$/i.test(u.pathname)||![...bases(llmStore)].some(v=>fits(v,u)))throw Error('未向非聊天服务发送酒馆剧情。');
         const ext=await env.context();if(!env.alive())throw new DOMException('会话已改变','AbortError');
+        if(typeof env.recordNativePrompt==='function'){
+          try{
+            const rawParsed=JSON.parse(text);
+            const nativeText=extractNativeSystemPromptFromPayload(rawParsed,env.tag);
+            if(nativeText){
+              await Promise.resolve(env.recordNativePrompt({charId:w.__csyStActiveChar?.id||'',charName:w.__csyStActiveChar?.name||'',text:nativeText})).catch(()=>{});
+            }
+          }catch{}
+        }
         providerBodyText=text.split(encoded).join(JSON.stringify(ext).slice(1,-1));
         if(typeof env.resolveCustomPrompt==='function'){
           const customPrompt=await env.resolveCustomPrompt(w.__csyStActiveChar||{});

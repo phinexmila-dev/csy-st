@@ -40,7 +40,104 @@ function downloadJson(filename, obj) {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-function PromptPresetEditor({ initial, saving, onCancel, onSave }) {
+async function copyText(text) {
+    if (!text) return false;
+    try {
+        if (navigator.clipboard?.writeText) {
+            await navigator.clipboard.writeText(text);
+            return true;
+        }
+    } catch {}
+    try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', 'true');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function NativePromptViewer({ nativePrompt, nativeChar, onLoadToEditor, onNotice }) {
+    const [open, setOpen] = React.useState(false);
+    const hasNative = Boolean(nativePrompt && nativePrompt.trim());
+
+    return jsxs('div', {
+        className: 'rounded-xl border border-slate-200/80 bg-slate-50/90 p-3 space-y-2',
+        children: [
+            jsxs('div', {
+                className: 'flex items-center justify-between gap-2',
+                children: [
+                    jsxs('div', {
+                        className: 'min-w-0',
+                        children: [
+                            jsx('div', { className: 'text-xs font-bold text-slate-700', children: '查看小手机原生 Prompt' }),
+                            jsx('div', {
+                                className: 'text-[10px] text-slate-400 truncate',
+                                children: hasNative
+                                    ? `已自动抓取${nativeChar ? `「${nativeChar}」的` : ''}真实原生 Prompt（共 ${nativePrompt.length} 字）`
+                                    : '发一条聊天消息后会自动抓取当前真实原生 Prompt',
+                            }),
+                        ],
+                    }),
+                    jsx('button', {
+                        type: 'button',
+                        onClick: () => setOpen(v => !v),
+                        className: 'px-2.5 py-1 rounded-lg bg-white border border-slate-200 text-[11px] font-medium text-slate-600 shrink-0',
+                        children: open ? '收起 ▲' : '查看 ▼',
+                    }),
+                ],
+            }),
+            open ? (hasNative
+                ? jsxs('div', {
+                    className: 'space-y-2 pt-1',
+                    children: [
+                        jsx('textarea', {
+                            readOnly: true,
+                            value: nativePrompt,
+                            rows: 8,
+                            className: 'w-full rounded-xl border border-slate-200 bg-white p-2.5 text-[11px] font-mono text-slate-600 leading-relaxed outline-none resize-y',
+                        }),
+                        jsxs('div', {
+                            className: 'flex items-center gap-2 flex-wrap',
+                            children: [
+                                jsx('button', {
+                                    type: 'button',
+                                    onClick: async () => {
+                                        const ok = await copyText(nativePrompt);
+                                        onNotice?.(ok ? '已复制原生 Prompt 全文' : '复制失败，请手动全选复制');
+                                    },
+                                    className: 'px-3 py-1.5 rounded-xl bg-white border border-slate-200 text-slate-600 text-[11px] font-medium',
+                                    children: '复制原文',
+                                }),
+                                jsx('button', {
+                                    type: 'button',
+                                    onClick: () => {
+                                        onLoadToEditor?.(nativePrompt);
+                                        setOpen(false);
+                                    },
+                                    className: 'px-3 py-1.5 rounded-xl bg-indigo-600 text-white text-[11px] font-bold',
+                                    children: '一键载入编辑器直接修改（强力覆写）',
+                                }),
+                            ],
+                        }),
+                    ],
+                })
+                : jsx('div', {
+                    className: 'text-[11px] text-slate-400 leading-relaxed bg-white/80 rounded-xl p-2.5 border border-slate-100',
+                    children: '还没有抓到原生 Prompt 哦~ 回到聊天界面随便给角色发一句消息（让小手机发一次真实请求），再点回这里就能看到 100% 真实的原生 System Prompt 全文，并一键载入直接修改！',
+                })) : null,
+        ],
+    });
+}
+
+function PromptPresetEditor({ initial, nativePrompt = '', saving, onCancel, onSave }) {
     const [name, setName] = React.useState(initial?.name || '');
     const [mode, setMode] = React.useState(initial?.mode || 'system_append');
     const [content, setContent] = React.useState(initial?.content || '');
@@ -55,11 +152,26 @@ function PromptPresetEditor({ initial, saving, onCancel, onSave }) {
                         className: 'text-xs font-bold text-slate-700',
                         children: initial?.id ? '编辑 Prompt 预设' : '新建 Prompt 预设',
                     }),
-                    jsx('button', {
-                        type: 'button',
-                        onClick: onCancel,
-                        className: 'text-xs text-slate-400 px-2 py-0.5',
-                        children: '取消',
+                    jsxs('div', {
+                        className: 'flex items-center gap-1.5',
+                        children: [
+                            nativePrompt ? jsx('button', {
+                                type: 'button',
+                                onClick: () => {
+                                    setContent(nativePrompt);
+                                    setMode('system_override');
+                                    if (!name.trim()) setName('魔改原生 Prompt');
+                                },
+                                className: 'text-[11px] font-medium text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-lg',
+                                children: '载入原生全文',
+                            }) : null,
+                            jsx('button', {
+                                type: 'button',
+                                onClick: onCancel,
+                                className: 'text-xs text-slate-400 px-2 py-0.5',
+                                children: '取消',
+                            }),
+                        ],
                     }),
                 ],
             }),
@@ -250,6 +362,14 @@ export default function TavernCustomPromptSettings() {
                 ],
             }),
 
+            // Native Prompt Inspector
+            jsx(NativePromptViewer, {
+                nativePrompt: data.lastNativePrompt || '',
+                nativeChar: data.lastNativePromptChar || '',
+                onNotice: setNotice,
+                onLoadToEditor: raw => setEditing({ id: '', name: '魔改原生 Prompt', mode: 'system_override', content: raw }),
+            }),
+
             // Presets library header + actions
             jsxs('div', {
                 className: 'bg-white/75 backdrop-blur-sm rounded-2xl px-4 py-3.5 shadow-sm border border-white/60 space-y-3',
@@ -286,6 +406,7 @@ export default function TavernCustomPromptSettings() {
                     }),
                     editing ? jsx(PromptPresetEditor, {
                         initial: editing,
+                        nativePrompt: data.lastNativePrompt || '',
                         saving,
                         onCancel: () => setEditing(null),
                         onSave: async preset => {
@@ -443,6 +564,12 @@ export function ChatSettingsPromptSection({ charId = '', charName = '' } = {}) {
             managing ? jsxs('div', {
                 className: 'space-y-2 pt-1',
                 children: [
+                    jsx(NativePromptViewer, {
+                        nativePrompt: data.lastNativePrompt || '',
+                        nativeChar: data.lastNativePromptChar || '',
+                        onNotice: setNotice,
+                        onLoadToEditor: raw => setEditing({ id: '', name: `${charName || '原生'}魔改 Prompt`, mode: 'system_override', content: raw }),
+                    }),
                     jsxs('div', {
                         className: 'flex items-center justify-between gap-2',
                         children: [
@@ -457,6 +584,7 @@ export function ChatSettingsPromptSection({ charId = '', charName = '' } = {}) {
                     }),
                     editing ? jsx(PromptPresetEditor, {
                         initial: editing,
+                        nativePrompt: data.lastNativePrompt || '',
                         saving,
                         onCancel: () => setEditing(null),
                         onSave: async preset => {

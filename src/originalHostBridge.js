@@ -273,9 +273,35 @@ export function hostData(scope,guard){
         }
     }
 
-    const nextCp=normalizeCustomPromptsState({globalPresetId,applyToProactive,presets,charBindings});
+    const nextCp=normalizeCustomPromptsState({
+        globalPresetId,
+        applyToProactive,
+        presets,
+        charBindings,
+        lastNativePrompt:cp.lastNativePrompt,
+        lastNativePromptChar:cp.lastNativePromptChar,
+        lastNativePromptAt:cp.lastNativePromptAt,
+    });
     await db.saveSettings({customPrompts:nextCp});
     return getCustomPromptSettings(patch.charId||patch.setCharBinding?.charId||'');
+ }
+ async function recordNativePrompt({charName='',text=''}={}){
+    const clean=String(text||'').trim().slice(0,40000);
+    if(!clean)return;
+    try{
+        guard();
+        const current=await db.getSettings();guard();
+        const cp=normalizeCustomPromptsState(current.customPrompts);
+        if(cp.lastNativePrompt===clean&&cp.lastNativePromptChar===String(charName||''))return;
+        await db.saveSettings({
+            customPrompts:{
+                ...cp,
+                lastNativePrompt:clean,
+                lastNativePromptChar:String(charName||'').slice(0,80),
+                lastNativePromptAt:Date.now(),
+            },
+        });
+    }catch{}
  }
  async function resolveCustomPrompt(charInfo={}){
     guard();
@@ -289,5 +315,5 @@ export function hostData(scope,guard){
         userName:String(user?.name||'User'),
     });
  }
- return {seed,context,stripCot:()=>stripCotEnabled,getMemorySettings,saveMemorySettings,getAgentSettings,saveAgentSettings,getCustomPromptSettings,saveCustomPromptSettings,resolveCustomPrompt,memoryLabel:()=>cachedOfflineSource==='st_native'?'酒馆楼层':'柏宝书',customPromptLabel:()=>cachedCustomPromptLabel};
+ return {seed,context,stripCot:()=>stripCotEnabled,getMemorySettings,saveMemorySettings,getAgentSettings,saveAgentSettings,getCustomPromptSettings,saveCustomPromptSettings,recordNativePrompt,resolveCustomPrompt,memoryLabel:()=>cachedOfflineSource==='st_native'?'酒馆楼层':'柏宝书',customPromptLabel:()=>cachedCustomPromptLabel};
 }

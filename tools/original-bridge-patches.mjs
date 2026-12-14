@@ -25,7 +25,7 @@ export function patchBridge(file,s){
     s=once(s,'pn,mn=!1,hn,gn=[];if(on.tools.length>0){','pn,mn=!1,hn,gn=[];globalThis.__csyStActiveChar={id:e?.id||``,name:e?.name||``};if(on.tools.length>0){');
  }
  if(file==='assets/Chat-BmsVBrJa.js'){
-    s='import{ChatSettingsPromptSection as __csyCustomPromptSection}from"../../src/originalCustomPromptSettings.js?v=15";'+s;
+    s='import{ChatSettingsPromptSection as __csyCustomPromptSection}from"../../src/originalCustomPromptSettings.js?v=16";'+s;
     s=once(s,'开启后，支持思考的模型的推理过程将显示在气泡中的可折叠区域内。`})]}),ft&&(','开启后，支持思考的模型的推理过程将显示在气泡中的可折叠区域内。`})]}),(0,J.jsx)(__csyCustomPromptSection,{charId:k?.id,charName:k?.name}),ft&&(');
  }
  if(file==='assets/GroupChat-DDydbkp1.js')s=once(s,'let v=[{role:`system`,content:se},...ne.apiMessages.map(e=>({...e}))]','let v=globalThis.__csyStMark([{role:`system`,content:se},...ne.apiMessages.map(e=>({...e}))])');
@@ -67,8 +67,8 @@ export function patchBridge(file,s){
     );
     s=once(s,'{id:`native`,iconBg:`bg-cyan-100/60 text-cyan-700`,icon:(0,S.jsx)(p,{className:`h-4 w-4`,weight:`duotone`,"aria-hidden":`true`}),title:`原生能力中心`,desc:`权限 · 服务 · 事件队列 · 系统角色`},','');
     s=once(s,'J={api:t.api,tts:t.tts,','J={api:t.api,tavern_memory:globalThis.__csyStMemorySettings?.label?.()||`柏宝书`,custom_prompt:globalThis.__csyStCustomPromptSettings?.label?.()||`原生`,tts:t.tts,');
-    s=once(s,',realtime:b.lazy(()=>t(()=>import(`./realtime-S0TgWa2P.js`',',tavern_memory:b.lazy(()=>import(`../../src/originalTavernMemorySettings.js?v=15`)),custom_prompt:b.lazy(()=>import(`../../src/originalCustomPromptSettings.js?v=15`)),realtime:b.lazy(()=>t(()=>import(`./realtime-S0TgWa2P.js`');
-    s=once(s,',agent:b.lazy(()=>t(()=>import(`./AgentSettings-C8d6VGgf.js`),__vite__mapDeps([71,1,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32])))',',agent:b.lazy(()=>import(`../../src/originalAgentSettings.js?v=15`))');
+    s=once(s,',realtime:b.lazy(()=>t(()=>import(`./realtime-S0TgWa2P.js`',',tavern_memory:b.lazy(()=>import(`../../src/originalTavernMemorySettings.js?v=16`)),custom_prompt:b.lazy(()=>import(`../../src/originalCustomPromptSettings.js?v=16`)),realtime:b.lazy(()=>t(()=>import(`./realtime-S0TgWa2P.js`');
+    s=once(s,',agent:b.lazy(()=>t(()=>import(`./AgentSettings-C8d6VGgf.js`),__vite__mapDeps([71,1,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32])))',',agent:b.lazy(()=>import(`../../src/originalAgentSettings.js?v=16`))');
     s=once(s,',native:b.lazy(()=>t(()=>import(`./NativeRuntimeSettings-BQ-gf1W4.js`),__vite__mapDeps([73,1,5,74,36,29,75,76,43,32,77,78,28])))','');
     s=once(s,'subapi:`副 API 配置`,realtime:`实时感知`','subapi:`副 API 配置`,tavern_memory:`酒馆记忆设置`,custom_prompt:`自定义聊天 Prompt`,realtime:`实时感知`');
     s=once(s,',native:`原生能力中心`','');

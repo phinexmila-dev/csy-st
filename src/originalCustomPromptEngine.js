@@ -12,6 +12,9 @@ export const DEFAULT_CUSTOM_PROMPTS = Object.freeze({
     applyToProactive: true,
     presets: [],
     charBindings: {},
+    lastNativePrompt: '',
+    lastNativePromptChar: '',
+    lastNativePromptAt: 0,
 });
 
 export function normalizePromptPreset(raw, fallbackId = '') {
@@ -51,7 +54,39 @@ export function normalizeCustomPromptsState(raw) {
         applyToProactive: src.applyToProactive !== false,
         presets,
         charBindings,
+        lastNativePrompt: typeof src.lastNativePrompt === 'string' ? src.lastNativePrompt.slice(0, 40000) : '',
+        lastNativePromptChar: typeof src.lastNativePromptChar === 'string' ? src.lastNativePromptChar.slice(0, 80) : '',
+        lastNativePromptAt: Number.isFinite(Number(src.lastNativePromptAt)) ? Number(src.lastNativePromptAt) : 0,
     };
+}
+
+/**
+ * Extracts the raw native system prompt text from a parsed provider request payload
+ * (OpenAI/DeepSeek `messages`, Anthropic `system`, or Gemini `systemInstruction`),
+ * stripping any internal bridge marker tag.
+ */
+export function extractNativeSystemPromptFromPayload(payload, stripMarker = '') {
+    if (!payload || typeof payload !== 'object') return '';
+    const flatten = val => {
+        if (typeof val === 'string') return val;
+        if (Array.isArray(val)) {
+            return val.map(p => (typeof p === 'string' ? p : (typeof p?.text === 'string' ? p.text : ''))).filter(Boolean).join('\n');
+        }
+        return '';
+    };
+    let raw = '';
+    if (typeof payload.system === 'string' || Array.isArray(payload.system)) {
+        raw = flatten(payload.system);
+    } else if (Array.isArray(payload.messages)) {
+        const sysMsgs = payload.messages.filter(m => m && m.role === 'system');
+        raw = sysMsgs.map(m => flatten(m.content)).filter(Boolean).join('\n\n');
+    } else if (Array.isArray(payload.contents) && Array.isArray(payload.systemInstruction?.parts)) {
+        raw = payload.systemInstruction.parts.map(p => (typeof p?.text === 'string' ? p.text : '')).filter(Boolean).join('\n\n');
+    }
+    if (stripMarker && raw.includes(stripMarker)) {
+        raw = raw.split(stripMarker).join('');
+    }
+    return raw.trim();
 }
 
 export function interpolatePromptVariables(text, { charName = '', userName = '' } = {}) {

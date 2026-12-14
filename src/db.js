@@ -81,6 +81,9 @@ export const DEFAULT_SETTINGS = {
         applyToProactive: true,
         presets: [],
         charBindings: {},
+        lastNativePrompt: '',
+        lastNativePromptChar: '',
+        lastNativePromptAt: 0,
     },
     behavior: {
         autoReplyOnSend: false,
