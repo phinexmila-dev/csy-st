@@ -709,3 +709,98 @@ test('installNetwork streams SSE from parent.fetch via ReadableStream without cr
     assert.ok(!text.includes('</think>'), `stray </think> leaked in SSE: ${text}`);
     assert.ok(text.includes('你好呀'));
 });
+
+test('FloorProactiveEngine writes proactive messages into the real scheduled_messages IndexedDB store for live delivery', async () => {
+    const { document, window } = parseHTML('<html><body></body></html>');
+    globalThis.document = document;
+    globalThis.window = window;
+    const ctx = host();
+    selectChat(ctx, 'chat-scheduled-store-test');
+    bindAccount('inner-orb-test');
+
+    const scopeKey = makeScope(getActiveCharacterState(), getActiveUserPersona());
+    const names = await scopeNames('inner-orb-test', scopeKey);
+    const dbName = names.scope + 'AetherOS_Data';
+
+    // Pre-create scoped AetherOS_Data with the real snake_case store name `scheduled_messages`
+    await new Promise((resolve, reject) => {
+        const req = indexedDB.open(dbName, 1);
+        req.onupgradeneeded = () => {
+            const idb = req.result;
+            idb.createObjectStore('characters', { keyPath: 'id' });
+            idb.createObjectStore('messages', { keyPath: 'id', autoIncrement: true });
+            idb.createObjectStore('scheduled_messages', { keyPath: 'id' });
+        };
+        req.onsuccess = () => { req.result.close(); resolve(); };
+        req.onerror = () => reject(req.error);
+    });
+
+    await saveSettings({
+        sync: { stripChainOfThought: true },
+        mainApi: {
+            baseUrl: 'https://scheduled-store.example.invalid/v1',
+            apiKey: 'sk-test',
+            model: 'proactive-model',
+            temperature: 0.7,
+        },
+        autonomy: {
+            enabled: true,
+            triggerOnFloorRendered: true,
+            mode: 'always',
+            cooldownMinutes: 0,
+            dailyLimit: 20,
+            triggerProbability: 100,
+            maxUnrepliedCount: 5,
+            preferSubApi: false,
+            allowedCharMap: { [`${scopeKey}::st:host`]: true },
+            runtimeStatsByScope: {},
+        },
+    });
+
+    const c = new PhoneController();
+    const ui = new OriginalPhoneUI(c, { account: 'inner-orb-test' });
+    ui.mount();
+    const engine = new FloorProactiveEngine({
+        account: 'inner-orb-test',
+        ui,
+        fetchImpl: async () => ({
+            ok: true,
+            status: 200,
+            json: async () => ({
+                choices: [{ message: { role: 'assistant', content: '小祈，我刚到教室门口啦！' } }],
+            }),
+        }),
+    });
+
+    try {
+        ctx.chat.push({ name: '苏宁', is_user: false, is_system: false, mes: '下课铃响了。' });
+        const res = await engine.checkAndTriggerLatestFloor();
+        assert.equal(res[0]?.triggered, true);
+
+        const rows = await new Promise((resolve, reject) => {
+            const req = indexedDB.open(dbName);
+            req.onsuccess = () => {
+                const idb = req.result;
+                const getAll = idb.transaction('scheduled_messages', 'readonly').objectStore('scheduled_messages').getAll();
+                getAll.onsuccess = () => { idb.close(); resolve(getAll.result || []); };
+                getAll.onerror = () => { idb.close(); reject(getAll.error); };
+            };
+            req.onerror = () => reject(req.error);
+        });
+        assert.equal(rows.length, 1);
+        assert.equal(rows[0].charId, 'st:host');
+        assert.equal(rows[0].content, '小祈，我刚到教室门口啦！');
+        assert.equal(rows[0].ownerUserId, '__local__');
+        assert.equal(rows[0].identityId, 'identity_default');
+        assert.ok(rows[0].dueAt <= Date.now());
+        assert.match(rows[0].metadata?.backendMessageId || '', /^csy-st-v1:proactive:/);
+    } finally {
+        engine.destroy();
+        ui.destroy();
+        c.destroy();
+        delete globalThis.SillyTavern;
+        delete globalThis.STBaiBaiBook;
+        delete globalThis.window;
+        delete globalThis.document;
+    }
+});

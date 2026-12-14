@@ -285,8 +285,8 @@ async function writeProactiveMessageToOriginalDb({ names, charCard, content, thi
         req.onerror = () => reject(req.error || new Error('Failed to open scoped AetherOS_Data'));
         req.onsuccess = () => {
             const idb = req.result;
-            const stores = ['messages', 'scheduledMessages', 'characters'].filter(s => idb.objectStoreNames.contains(s));
-            if (!stores.includes('messages') && !stores.includes('scheduledMessages')) {
+            const stores = ['messages', 'scheduled_messages', 'characters'].filter(s => idb.objectStoreNames.contains(s));
+            if (!stores.includes('messages') && !stores.includes('scheduled_messages')) {
                 idb.close();
                 resolve(false);
                 return;
@@ -309,8 +309,8 @@ async function writeProactiveMessageToOriginalDb({ names, charCard, content, thi
                     });
                 };
             }
-            if (stores.includes('scheduledMessages')) {
-                tx.objectStore('scheduledMessages').put({
+            if (stores.includes('scheduled_messages')) {
+                tx.objectStore('scheduled_messages').put({
                     id: `scheduled:${backendMessageId}`,
                     charId: charCard.id,
                     role: 'assistant',
@@ -329,8 +329,7 @@ async function writeProactiveMessageToOriginalDb({ names, charCard, content, thi
                     },
                 });
             } else {
-                tx.objectStore('messages').put({
-                    id: `msg_${timestamp}_${Math.random().toString(36).slice(2, 8)}`,
+                tx.objectStore('messages').add({
                     charId: charCard.id,
                     role: 'assistant',
                     type: 'text',

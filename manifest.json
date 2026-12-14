@@ -7,7 +7,7 @@
     "js": "index.js",
     "css": "style.css",
     "author": "phinexmila-dev",
-    "version": "0.1.1",
+    "version": "0.1.2",
     "homePage": "https://github.com/phinexmila-dev/csy-st",
     "auto_update": false,
     "hooks": { "disable": "onDisable", "enable": "onEnable" },
