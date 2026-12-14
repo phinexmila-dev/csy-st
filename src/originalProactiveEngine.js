@@ -296,15 +296,15 @@ async function writeProactiveMessageToOriginalDb({ names, charCard, content, thi
                 const cStore = tx.objectStore('characters');
                 const getReq = cStore.get(charCard.id);
                 getReq.onsuccess = () => {
-                    const old = getReq.result || {};
+                    // Preserve user-customized character name/avatar/persona if the card already exists
+                    if (getReq.result) return;
                     cStore.put({
                         createdAt: timestamp,
-                        ...old,
                         id: charCard.id,
                         name: charCard.name,
-                        avatar: charCard.avatar || old.avatar || '',
-                        description: charCard.persona || old.description || '',
-                        persona: charCard.persona || old.persona || '',
+                        avatar: charCard.avatar || '',
+                        description: charCard.persona || '',
+                        persona: charCard.persona || '',
                         runtimeProfile: 'message',
                     });
                 };
@@ -318,7 +318,6 @@ async function writeProactiveMessageToOriginalDb({ names, charCard, content, thi
                     content,
                     dueAt: timestamp,
                     createdAt: timestamp,
-                    ownerUserId: '__local__',
                     identityId: 'identity_default',
                     metadata: {
                         source: 'st_floor_proactive',
@@ -335,7 +334,6 @@ async function writeProactiveMessageToOriginalDb({ names, charCard, content, thi
                     type: 'text',
                     content,
                     timestamp,
-                    ownerUserId: '__local__',
                     identityId: 'identity_default',
                     metadata: {
                         source: 'st_floor_proactive',
@@ -607,23 +605,26 @@ export class FloorProactiveEngine {
                     const backendMessageId = `csy-st-v1:${rawMsgKey}`;
                     const ts = Date.now();
 
-                    // Also persist into db.js messages store so seed() always includes it even if AetherOS_Data wasn't initialized yet
-                    const contactId = targetChar.id.startsWith('st:npc:') ? targetChar.id.slice('st:npc:'.length) : '';
-                    const threadKey = makeThreadScope(scopeKey, contactId);
-                    await db.addMessage(threadKey, {
-                        id: rawMsgKey,
-                        role: 'assistant',
-                        type: 'text',
-                        content: cleanReply,
-                        createdAt: ts,
-                        meta: {
-                            source: 'st_floor_proactive',
-                            floor: lastIdx,
-                            speakerKey: targetChar.id,
-                            ...(thinking ? { thinking } : {}),
-                            ...(truncated ? { truncated: true, finishReason } : {}),
-                        },
-                    });
+                    // Also persist into db.js messages store so seed() includes it if AetherOS_Data wasn't initialized yet
+                    // (Skip for native ST group members so individual DM proactive messages don't leak into st:group)
+                    if (!targetChar.id.startsWith('st:member:')) {
+                        const contactId = targetChar.id.startsWith('st:npc:') ? targetChar.id.slice('st:npc:'.length) : '';
+                        const threadKey = makeThreadScope(scopeKey, contactId);
+                        await db.addMessage(threadKey, {
+                            id: rawMsgKey,
+                            role: 'assistant',
+                            type: 'text',
+                            content: cleanReply,
+                            createdAt: ts,
+                            meta: {
+                                source: 'st_floor_proactive',
+                                floor: lastIdx,
+                                speakerKey: targetChar.id,
+                                ...(thinking ? { thinking } : {}),
+                                ...(truncated ? { truncated: true, finishReason } : {}),
+                            },
+                        });
+                    }
 
                     await writeProactiveMessageToOriginalDb({
                         names,

@@ -723,11 +723,13 @@ test('FloorProactiveEngine writes proactive messages into the real scheduled_mes
     const dbName = names.scope + 'AetherOS_Data';
 
     // Pre-create scoped AetherOS_Data with the real snake_case store name `scheduled_messages`
+    // and an existing customized character card to verify proactive delivery doesn't clobber user edits
     await new Promise((resolve, reject) => {
         const req = indexedDB.open(dbName, 1);
         req.onupgradeneeded = () => {
             const idb = req.result;
-            idb.createObjectStore('characters', { keyPath: 'id' });
+            const cStore = idb.createObjectStore('characters', { keyPath: 'id' });
+            cStore.put({ id: 'st:host', name: '自定义昵称', avatar: '/custom.png', bubbleStyle: 'theme-prussian-blue-engraving' });
             idb.createObjectStore('messages', { keyPath: 'id', autoIncrement: true });
             idb.createObjectStore('scheduled_messages', { keyPath: 'id' });
         };
@@ -790,10 +792,25 @@ test('FloorProactiveEngine writes proactive messages into the real scheduled_mes
         assert.equal(rows.length, 1);
         assert.equal(rows[0].charId, 'st:host');
         assert.equal(rows[0].content, '小祈，我刚到教室门口啦！');
-        assert.equal(rows[0].ownerUserId, '__local__');
+        assert.equal(rows[0].ownerUserId, undefined);
         assert.equal(rows[0].identityId, 'identity_default');
         assert.ok(rows[0].dueAt <= Date.now());
         assert.match(rows[0].metadata?.backendMessageId || '', /^csy-st-v1:proactive:/);
+
+        // Existing customized character card must remain untouched
+        const savedChar = await new Promise((resolve, reject) => {
+            const req = indexedDB.open(dbName);
+            req.onsuccess = () => {
+                const idb = req.result;
+                const g = idb.transaction('characters', 'readonly').objectStore('characters').get('st:host');
+                g.onsuccess = () => { idb.close(); resolve(g.result); };
+                g.onerror = () => { idb.close(); reject(g.error); };
+            };
+            req.onerror = () => reject(req.error);
+        });
+        assert.equal(savedChar.name, '自定义昵称');
+        assert.equal(savedChar.avatar, '/custom.png');
+        assert.equal(savedChar.bubbleStyle, 'theme-prussian-blue-engraving');
     } finally {
         engine.destroy();
         ui.destroy();
