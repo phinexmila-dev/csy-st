@@ -14,7 +14,13 @@ const SCOPE_LABELS = {
 function resolveBridge() {
     const direct = globalThis.__csyStMemorySettings;
     if (direct && typeof direct.get === 'function' && typeof direct.save === 'function') {
-        return direct;
+        let fallbackContext = direct.context;
+        if (typeof fallbackContext !== 'function') {
+            try {
+                fallbackContext = globalThis.window?.frameElement?.__csyStEnvironment?.context;
+            } catch {}
+        }
+        return { ...direct, context: fallbackContext };
     }
     try {
         const env = globalThis.window?.frameElement?.__csyStEnvironment;
@@ -23,6 +29,7 @@ function resolveBridge() {
                 get: env.getMemorySettings,
                 save: env.saveMemorySettings,
                 preview: env.previewOfflineContext,
+                context: env.context,
                 label: () => env.memoryLabel?.() || '柏宝书',
             };
         }
@@ -55,14 +62,27 @@ export default function TavernMemorySettings() {
 
     const loadPreview = React.useCallback(async () => {
         const api = resolveBridge();
-        if (!api || typeof api.preview !== 'function') {
-            setPreviewData({ text: '', error: '当前环境暂不支持预览，请刷新酒馆页面。' });
+        if (!api || (typeof api.preview !== 'function' && typeof api.context !== 'function')) {
+            setPreviewData({ text: '', error: '当前环境暂不支持预览，请彻底刷新酒馆页面。' });
             return;
         }
         setPreviewLoading(true);
         try {
-            const res = await Promise.resolve().then(() => api.preview());
-            setPreviewData(res || { text: '', floorCount: 0, worldInfoCount: 0, bookUsed: false, charLength: 0 });
+            if (typeof api.preview === 'function') {
+                const res = await Promise.resolve().then(() => api.preview());
+                setPreviewData(res || { text: '', floorCount: 0, worldInfoCount: 0, bookUsed: false, charLength: 0 });
+            } else {
+                const rawText = String(await Promise.resolve().then(() => api.context()) || '');
+                const floorMatches = rawText.match(/\[第\d+楼\]/g) || [];
+                setPreviewData({
+                    text: rawText,
+                    bookUsed: rawText.includes('柏宝书') || rawText.includes('OFFLINE-book'),
+                    floorCount: floorMatches.length,
+                    worldInfoCount: rawText.includes('相关世界书：') ? 1 : 0,
+                    charLength: rawText.length,
+                    cachedHostFallback: true,
+                });
+            }
         } catch (err) {
             setPreviewData({ text: '', error: err?.message || '读取预览失败' });
         } finally {
