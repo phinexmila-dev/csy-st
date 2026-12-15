@@ -4,7 +4,7 @@ import {makeHostOptions} from './src/originalHostOptions.js';
 import {FloorProactiveEngine} from './src/originalProactiveEngine.js';
 import {bindAccount} from './src/db.js';
 import {getSTContext,primeSTReadOnlyModules,subscribeSTEvents} from './src/stBridge.js';
-const STYLE_VERSION='19';
+const STYLE_VERSION='20';
 function ensureFreshStyle(){
  try{
    const id='csy-st-fresh-style';
