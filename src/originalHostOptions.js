@@ -1,7 +1,7 @@
 import {getSettings,saveSettings} from './db.js';
 export function makeHostOptions(controller,ui,onError){
  const el=document.createElement('details');el.id='csy-st-host-settings';const label=document.createElement('summary');label.textContent='CSY 小手机 · 酒馆联动';el.append(label);
- const row=document.createElement('div');el.append(row);const sourceLabel=document.createElement('label');sourceLabel.textContent='线下剧情来源　';const select=document.createElement('select');select.setAttribute('aria-label','线下剧情来源');for(const [v,text] of [['baibai','柏宝书（未开启时用可见楼层）'],['st_native','酒馆原生（可见楼层 + Regex）']]){const o=document.createElement('option');o.value=v;o.textContent=text;select.append(o);}sourceLabel.append(select);row.append(sourceLabel);
+ const row=document.createElement('div');el.append(row);const sourceLabel=document.createElement('label');sourceLabel.textContent='线下剧情来源　';const select=document.createElement('select');select.setAttribute('aria-label','线下剧情来源');for(const [v,text] of [['baibai','自动检测（柏宝书 / 千千结，未启用时用可见楼层）'],['st_native','酒馆原生（可见楼层 + Regex）']]){const o=document.createElement('option');o.value=v;o.textContent=text;select.append(o);}sourceLabel.append(select);row.append(sourceLabel);
  select.addEventListener('change',()=>saveSettings({sync:{offlineSource:select.value,applyStRegex:true}}).catch(onError));
  const input=document.createElement('input');input.type='text';input.placeholder='模拟器 / 多人卡中的角色姓名';input.setAttribute('aria-label','手机联系人姓名');el.append(input);
  function button(text,fn){const b=document.createElement('button');b.type='button';b.className='menu_button';b.textContent=text;b.onclick=()=>Promise.resolve().then(()=>{controller.observeHost();return fn();}).then(()=>{if(ui.isOpen)ui.close();},onError);el.append(b);}

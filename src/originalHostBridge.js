@@ -2,6 +2,7 @@ import * as db from './db.js';
 import { getActiveCharacterState, getActiveUserPersona, getRecentSTFloors, getActiveWorldInfoEntries, getSTRegexScripts, getHiddenSTFloors, getSTContext } from './stBridge.js';
 import { makeThreadScope } from './phoneController.js';
 import { readBaiBaiOfflineContext } from './baibaiBridge.js';
+import { readMyriadKnotsOfflineContext } from './myriadKnotsBridge.js';
 import { getAutonomyCharactersForScope } from './originalProactiveEngine.js';
 import {
     normalizeCustomPromptsState,
@@ -16,7 +17,22 @@ const stripHtmlNoise=s=>String(s??'').replace(/<style\b[^>]*>[\s\S]*?<\/style>/g
 export function hostData(scope,guard){
  let stripCotEnabled=true;
  let cachedOfflineSource='baibai';
+ let cachedMemoryLabel='自动检测';
  let cachedCustomPromptLabel='原生';
+ function resolveAutoMemorySource(char,host){
+    const book=readBaiBaiOfflineContext(char.chatId,{expectedGroupId:char.groupId||'',expectedCharacterName:char.isGroup?'':host?.name2,expectedChatLength:host?.chat?.length});
+    const mk=readMyriadKnotsOfflineContext(char.chatId);
+    const bookReady=Boolean(book?.available&&book.chatMatched&&book.formattedContext);
+    const mkReady=Boolean(mk?.available&&mk.chatMatched&&mk.formattedContext);
+    const active=bookReady?'baibai':mkReady?'myriad_knots':'st_native';
+    return {book,mk,bookReady,mkReady,active};
+ }
+ function labelForMemory(source,active){
+    if(source==='st_native')return '酒馆楼层';
+    if(active==='myriad_knots')return '千千结';
+    if(active==='baibai')return '柏宝书';
+    return '酒馆楼层';
+ }
  db.getSettings().then(s=>{
     stripCotEnabled=s?.sync?.stripChainOfThought!==false;
     cachedOfflineSource=s?.sync?.offlineSource==='st_native'?'st_native':'baibai';
@@ -40,12 +56,18 @@ export function hostData(scope,guard){
  }
  async function buildOfflineContextSnapshot(){
     guard();const {sync}=await db.getSettings();guard();const host=getSTContext(),char=getActiveCharacterState();
-    const book=sync.offlineSource!=='st_native'&&sync.includeBaiBaiBook!==false?readBaiBaiOfflineContext(char.chatId,{expectedGroupId:char.groupId||'',expectedCharacterName:char.isGroup?'':host.name2,expectedChatLength:host.chat?.length}):null;
+    const wantPlugin=sync.offlineSource!=='st_native'&&sync.includeBaiBaiBook!==false;
+    const auto=wantPlugin?resolveAutoMemorySource(char,host):{book:null,mk:null,bookReady:false,mkReady:false,active:'st_native'};
     const sections=[];let query='';
-    const bookReady=Boolean(book?.available&&book.chatMatched&&book.formattedContext);
-    if(bookReady){
-        const bookText=bounded(stripHtmlNoise(book.formattedContext),MAX_OFFLINE_FLOOR_CHARS);
+    const bookReady=auto.bookReady||auto.mkReady;
+    const activeMemorySource=auto.active;
+    cachedMemoryLabel=labelForMemory(sync.offlineSource==='st_native'?'st_native':'baibai',activeMemorySource);
+    if(auto.bookReady){
+        const bookText=bounded(stripHtmlNoise(auto.book.formattedContext),MAX_OFFLINE_FLOOR_CHARS);
         if(bookText){query=bookText;sections.push('【柏宝书剧情摘要】\n'+bookText);}
+    }else if(auto.mkReady){
+        const mkText=bounded(stripHtmlNoise(auto.mk.formattedContext),MAX_OFFLINE_FLOOR_CHARS);
+        if(mkText){query=mkText;sections.push('【千千结剧情记忆】\n'+mkText);}
     }
     const sendAll=Boolean(sync.sendAllStFloors);
     const rawCount=Number(sync.stRecentFloorsCount??6);
@@ -88,6 +110,8 @@ export function hostData(scope,guard){
     return {
         text,
         bookUsed:bookReady,
+        memorySource:activeMemorySource,
+        memoryLabel:cachedMemoryLabel,
         floorCount,
         worldInfoCount,
         charLength:text.length,
@@ -104,9 +128,10 @@ export function hostData(scope,guard){
     guard();
     const s=await db.getSettings();guard();
     const host=getSTContext(),char=getActiveCharacterState();
-    const book=readBaiBaiOfflineContext(char.chatId,{expectedGroupId:char.groupId||'',expectedCharacterName:char.isGroup?'':host?.name2,expectedChatLength:host?.chat?.length});
+    const {book,mk,active}=resolveAutoMemorySource(char,host);
     const offlineSource=s.sync.offlineSource==='st_native'?'st_native':'baibai';
     cachedOfflineSource=offlineSource;
+    cachedMemoryLabel=labelForMemory(offlineSource,active);
     stripCotEnabled=s.sync.stripChainOfThought!==false;
 
     const overrides=s.sync.phoneRegexOverrides&&typeof s.sync.phoneRegexOverrides==='object'?s.sync.phoneRegexOverrides:{};
@@ -143,6 +168,14 @@ export function hostData(scope,guard){
         baibaiAvailable:Boolean(book?.available),
         baibaiMatched:Boolean(book?.available&&book?.chatMatched),
         baibaiHasSummary:Boolean(book?.available&&book?.chatMatched&&book?.formattedContext),
+        myriadAvailable:Boolean(mk?.available),
+        myriadStatus:mk?.status||'unavailable',
+        myriadMatched:Boolean(mk?.available&&mk?.chatMatched),
+        myriadHasSummary:Boolean(mk?.available&&mk?.chatMatched&&mk?.formattedContext),
+        myriadFloorCount:Number(mk?.floorCount||0),
+        myriadCseCount:Number(mk?.cseCount||0),
+        myriadPeopleCount:Number(mk?.peopleCount||0),
+        activeMemorySource:offlineSource==='st_native'?'st_native':active,
         regexScripts,
         hiddenFloors,
     };
@@ -353,5 +386,5 @@ export function hostData(scope,guard){
         userName:String(user?.name||'User'),
     });
  }
- return {seed,context,previewOfflineContext,stripCot:()=>stripCotEnabled,getMemorySettings,saveMemorySettings,getAgentSettings,saveAgentSettings,getCustomPromptSettings,saveCustomPromptSettings,recordNativePrompt,resolveCustomPrompt,memoryLabel:()=>cachedOfflineSource==='st_native'?'酒馆楼层':'柏宝书',customPromptLabel:()=>cachedCustomPromptLabel};
+ return {seed,context,previewOfflineContext,stripCot:()=>stripCotEnabled,getMemorySettings,saveMemorySettings,getAgentSettings,saveAgentSettings,getCustomPromptSettings,saveCustomPromptSettings,recordNativePrompt,resolveCustomPrompt,memoryLabel:()=>cachedOfflineSource==='st_native'?'酒馆楼层':cachedMemoryLabel,customPromptLabel:()=>cachedCustomPromptLabel};
 }

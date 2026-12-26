@@ -30,7 +30,7 @@ function resolveBridge() {
                 save: env.saveMemorySettings,
                 preview: env.previewOfflineContext,
                 context: env.context,
-                label: () => env.memoryLabel?.() || '柏宝书',
+                label: () => env.memoryLabel?.() || '自动检测',
             };
         }
     } catch {
@@ -76,7 +76,8 @@ export default function TavernMemorySettings() {
                 const floorMatches = rawText.match(/\[第\d+楼\]/g) || [];
                 setPreviewData({
                     text: rawText,
-                    bookUsed: rawText.includes('柏宝书') || rawText.includes('OFFLINE-book'),
+                    bookUsed: rawText.includes('柏宝书') || rawText.includes('千千结') || rawText.includes('OFFLINE-book'),
+                    memoryLabel: rawText.includes('千千结') ? '千千结' : rawText.includes('柏宝书') ? '柏宝书' : '酒馆楼层',
                     floorCount: floorMatches.length,
                     worldInfoCount: rawText.includes('相关世界书：') ? 1 : 0,
                     charLength: rawText.length,
@@ -156,13 +157,20 @@ export default function TavernMemorySettings() {
         ? '全部可见楼层'
         : `最近 ${data.stRecentFloorsCount || 0} 楼`;
     const regexLabel = data.applyStRegex ? '已启用小手机 Regex 过滤' : '已关闭小手机 Regex 过滤';
+    const mkDetailParts = [];
+    if (data.myriadFloorCount > 0) mkDetailParts.push(`${data.myriadFloorCount} 楼摘要`);
+    if (data.myriadCseCount > 0) mkDetailParts.push(`${data.myriadCseCount} 人物状态`);
+    if (data.myriadPeopleCount > 0) mkDetailParts.push(`${data.myriadPeopleCount} 人物档案`);
+    const mkDetail = mkDetailParts.length ? ` · ${mkDetailParts.join(' / ')}` : '';
     const effectiveText = data.offlineSource === 'st_native'
         ? `当前生效：酒馆原生上下文（${floorLabel}，${regexLabel}）`
         : data.baibaiHasSummary
-            ? '当前生效：柏宝书（已连接并匹配当前存档）'
-            : data.baibaiAvailable
-                ? `当前生效：柏宝书已开启但本存档暂无摘要，已自动兜底酒馆可见楼层（${data.sendAllStFloors ? '全部可见楼层' : `最近 ${data.stRecentFloorsCount || 6} 楼`}）`
-                : `当前生效：未检测到柏宝书，已自动改发酒馆可见楼层（${data.sendAllStFloors ? '全部可见楼层' : `最近 ${data.stRecentFloorsCount || 6} 楼`}）`;
+            ? '当前生效：柏宝书（已自动检测并匹配当前存档）'
+            : data.myriadHasSummary
+                ? `当前生效：千千结（已自动检测并匹配当前存档${mkDetail}）`
+                : data.baibaiAvailable || data.myriadAvailable
+                    ? `当前生效：已检测到记忆插件（${[data.baibaiAvailable ? '柏宝书' : '', data.myriadAvailable ? '千千结' : ''].filter(Boolean).join(' / ')}），但当前存档暂无可用记忆，已自动兜底酒馆可见楼层（${data.sendAllStFloors ? '全部可见楼层' : `最近 ${data.stRecentFloorsCount || 6} 楼`}）`
+                    : `当前生效：未检测到柏宝书或千千结，已自动改发酒馆可见楼层（${data.sendAllStFloors ? '全部可见楼层' : `最近 ${data.stRecentFloorsCount || 6} 楼`}）`;
 
     const regexScripts = Array.isArray(data.regexScripts) ? data.regexScripts : [];
     const hiddenFloors = Array.isArray(data.hiddenFloors) ? data.hiddenFloors : [];
@@ -243,8 +251,8 @@ export default function TavernMemorySettings() {
                     jsx('div', { className: 'text-xs font-medium text-slate-500 px-1', children: '线下记忆来源（二选一）' }),
                     modeOption(
                         'baibai',
-                        '柏宝书 + 实时楼层互补',
-                        '读取柏宝书摘要与快照，并同步附带下方自定义的酒馆最新实时楼层（楼层数填 0 则仅发柏宝书）。',
+                        '自动检测记忆插件（柏宝书 / 千千结）+ 实时楼层',
+                        '自动识别当前酒馆已启用并匹配本存档的记忆插件（优先柏宝书，其次千千结），均未启用时自动兜底可见楼层（楼层数填 0 则仅发记忆插件）。',
                     ),
                     modeOption(
                         'st_native',
@@ -271,7 +279,7 @@ export default function TavernMemorySettings() {
                                 jsxs('div', {
                                     children: [
                                         jsx('div', { className: 'text-sm font-medium text-slate-700', children: '附带最近可见楼层数' }),
-                                        jsx('div', { className: 'text-xs text-slate-400 mt-0.5', children: '柏宝书与原生模式均生效，单楼支持 20 万字；填 0 表示不附带楼层' }),
+                                        jsx('div', { className: 'text-xs text-slate-400 mt-0.5', children: '自动检测记忆插件与原生模式均生效，单楼支持 20 万字；填 0 表示不附带楼层' }),
                                     ],
                                 }),
                                 jsx('input', {
@@ -362,7 +370,7 @@ export default function TavernMemorySettings() {
                                 children: [
                                     jsx('span', {
                                         className: `px-2 py-0.5 rounded-full ${previewData.bookUsed ? 'bg-teal-100 text-teal-700' : 'bg-slate-100 text-slate-500'}`,
-                                        children: previewData.bookUsed ? '柏宝书已接入' : '未用柏宝书',
+                                        children: previewData.bookUsed ? `${previewData.memoryLabel || '记忆插件'}已接入` : '仅楼层上下文',
                                     }),
                                     jsx('span', {
                                         className: 'px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700',

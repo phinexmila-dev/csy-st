@@ -1,6 +1,7 @@
 import * as db from './db.js';
 import { getSTContext, getActiveCharacterState, getActiveUserPersona, getRecentSTFloors, getActiveWorldInfoEntries } from './stBridge.js';
 import { readBaiBaiOfflineContext } from './baibaiBridge.js';
+import { readMyriadKnotsOfflineContext } from './myriadKnotsBridge.js';
 import { makeScope, makeThreadScope } from './phoneController.js';
 import { scopeNames, scopedStorage } from './originalStorage.js';
 import { stripChainOfThought, sanitizeChatJsonPayload, extractChainOfThought, normalizeChatJsonPayloadForFolding } from './originalNetwork.js';
@@ -450,14 +451,20 @@ export class FloorProactiveEngine {
 
             // Build shared offline context once per floor using user's selected Tavern Memory Settings
             const sync = settings.sync;
-            const book = sync.offlineSource !== 'st_native' && sync.includeBaiBaiBook !== false
+            const wantPlugin = sync.offlineSource !== 'st_native' && sync.includeBaiBaiBook !== false;
+            const book = wantPlugin
                 ? readBaiBaiOfflineContext(charState.chatId, {
                     expectedGroupId: charState.groupId || '',
                     expectedCharacterName: charState.isGroup ? '' : ctx?.name2,
                     expectedChatLength: ctx?.chat?.length,
                 })
                 : null;
-            const bookReady = Boolean(book?.available && book.chatMatched && book.formattedContext);
+            const mk = wantPlugin
+                ? readMyriadKnotsOfflineContext(charState.chatId)
+                : null;
+            const baibaiReady = Boolean(book?.available && book.chatMatched && book.formattedContext);
+            const mkReady = Boolean(mk?.available && mk.chatMatched && mk.formattedContext);
+            const bookReady = baibaiReady || mkReady;
             const unhiddenFloors = Array.isArray(sync.phoneUnhiddenFloorsByScope?.[scopeKey])
                 ? sync.phoneUnhiddenFloorsByScope[scopeKey]
                 : [];
@@ -481,8 +488,10 @@ export class FloorProactiveEngine {
                 : `[第${lastIdx}楼] ${lastMsg.name || candidates[0].name}: ${bounded(stripHtmlNoise(rawFloorText), MAX_OFFLINE_FLOOR_CHARS)}`;
 
             const offlineSections = [];
-            if (bookReady) {
+            if (baibaiReady) {
                 offlineSections.push('【柏宝书剧情摘要】\n' + bounded(stripHtmlNoise(book.formattedContext), MAX_OFFLINE_FLOOR_CHARS));
+            } else if (mkReady) {
+                offlineSections.push('【千千结剧情记忆】\n' + bounded(stripHtmlNoise(mk.formattedContext), MAX_OFFLINE_FLOOR_CHARS));
             }
             if (visibleFloors.length) {
                 offlineSections.push(
