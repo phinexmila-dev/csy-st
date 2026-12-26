@@ -19,9 +19,10 @@ export function hostData(scope,guard){
  let cachedOfflineSource='baibai';
  let cachedMemoryLabel='自动检测';
  let cachedCustomPromptLabel='原生';
- function resolveAutoMemorySource(char,host){
-    const book=readBaiBaiOfflineContext(char.chatId,{expectedGroupId:char.groupId||'',expectedCharacterName:char.isGroup?'':host?.name2,expectedChatLength:host?.chat?.length});
-    const mk=readMyriadKnotsOfflineContext(char.chatId);
+ function resolveAutoMemorySource(char,host,maxSummaryFloors=20){
+    const summaryLimit=Number.isFinite(Number(maxSummaryFloors))?Math.max(0,Math.floor(Number(maxSummaryFloors))):20;
+    const book=readBaiBaiOfflineContext(char.chatId,{expectedGroupId:char.groupId||'',expectedCharacterName:char.isGroup?'':host?.name2,expectedChatLength:host?.chat?.length,maxSummaryFloors:summaryLimit});
+    const mk=readMyriadKnotsOfflineContext(char.chatId,{maxSummaryFloors:summaryLimit});
     const bookReady=Boolean(book?.available&&book.chatMatched&&book.formattedContext);
     const mkReady=Boolean(mk?.available&&mk.chatMatched&&mk.formattedContext);
     const active=bookReady?'baibai':mkReady?'myriad_knots':'st_native';
@@ -56,8 +57,10 @@ export function hostData(scope,guard){
  }
  async function buildOfflineContextSnapshot(){
     guard();const {sync}=await db.getSettings();guard();const host=getSTContext(),char=getActiveCharacterState();
+    const rawSummaryCount=Number(sync.memorySummaryFloorsCount??20);
+    const summaryFloorsLimit=Math.max(0,Number.isFinite(rawSummaryCount)?Math.floor(rawSummaryCount):20);
     const wantPlugin=sync.offlineSource!=='st_native'&&sync.includeBaiBaiBook!==false;
-    const auto=wantPlugin?resolveAutoMemorySource(char,host):{book:null,mk:null,bookReady:false,mkReady:false,active:'st_native'};
+    const auto=wantPlugin?resolveAutoMemorySource(char,host,summaryFloorsLimit):{book:null,mk:null,bookReady:false,mkReady:false,active:'st_native'};
     const sections=[];let query='';
     const bookReady=auto.bookReady||auto.mkReady;
     const activeMemorySource=auto.active;
@@ -128,7 +131,9 @@ export function hostData(scope,guard){
     guard();
     const s=await db.getSettings();guard();
     const host=getSTContext(),char=getActiveCharacterState();
-    const {book,mk,active}=resolveAutoMemorySource(char,host);
+    const rawSummaryCount=Number(s.sync.memorySummaryFloorsCount??20);
+    const summaryFloorsLimit=Math.max(0,Number.isFinite(rawSummaryCount)?Math.floor(rawSummaryCount):20);
+    const {book,mk,active}=resolveAutoMemorySource(char,host,summaryFloorsLimit);
     const offlineSource=s.sync.offlineSource==='st_native'?'st_native':'baibai';
     cachedOfflineSource=offlineSource;
     cachedMemoryLabel=labelForMemory(offlineSource,active);
@@ -161,6 +166,7 @@ export function hostData(scope,guard){
         offlineSource,
         sendAllStFloors:Boolean(s.sync.sendAllStFloors),
         stRecentFloorsCount:Math.max(0,Number.isFinite(rawCount)?Math.floor(rawCount):6),
+        memorySummaryFloorsCount:summaryFloorsLimit,
         includeStWorldInfo:s.sync.includeStWorldInfo!==false,
         applyStRegex:s.sync.applyStRegex!==false,
         stripChainOfThought:stripCotEnabled,
@@ -197,6 +203,10 @@ export function hostData(scope,guard){
         const n=Math.max(0,Math.floor(Number(patch.stRecentFloorsCount)||0));
         nextSync.stRecentFloorsCount=n;
         nextSync.includeStRecentFloors=nextSync.sendAllStFloors||n>0;
+    }
+    if(patch.memorySummaryFloorsCount!==undefined){
+        const n=Math.max(0,Math.floor(Number(patch.memorySummaryFloorsCount)||0));
+        nextSync.memorySummaryFloorsCount=n;
     }
     if(typeof patch.includeStWorldInfo==='boolean')nextSync.includeStWorldInfo=patch.includeStWorldInfo;
     if(typeof patch.applyStRegex==='boolean')nextSync.applyStRegex=patch.applyStRegex;

@@ -261,8 +261,13 @@ export function readBaiBaiOfflineContext(expectedChatId = '', options = {}) {
         && !partial
     );
 
-    const historyText = String(validHistory?.relativeText || validHistory?.text || '').trim();
-    const historyNodesCount = Array.isArray(validHistory?.nodes) ? validHistory.nodes.length : 0;
+    const maxSummaryFloors = Number.isInteger(opts.maxSummaryFloors) && opts.maxSummaryFloors >= 0
+        ? opts.maxSummaryFloors
+        : null;
+    const rawHistoryText = String(validHistory?.relativeText || validHistory?.text || '').trim();
+    const rawNodes = Array.isArray(validHistory?.nodes) ? validHistory.nodes : [];
+    const historyText = trimBaiBaiHistoryText(rawHistoryText, maxSummaryFloors, rawNodes);
+    const historyNodesCount = rawNodes.length;
     const formattedContext = formatBaiBaiContext(snapshot, historyText);
 
     return {
@@ -283,6 +288,42 @@ export function readBaiBaiOfflineContext(expectedChatId = '', options = {}) {
         historyNodesCount,
         formattedContext,
     };
+}
+
+export function trimBaiBaiHistoryText(historyText, maxSummaryFloors = null, nodes = []) {
+    if (maxSummaryFloors === null || maxSummaryFloors === undefined) {
+        return String(historyText || '').trim();
+    }
+    const limit = Math.max(0, Math.floor(Number(maxSummaryFloors) || 0));
+    if (limit === 0) return '';
+
+    if (Array.isArray(nodes) && nodes.length > 0) {
+        const nodeTexts = nodes
+            .map(n => {
+                if (typeof n === 'string') return n.trim();
+                if (!n || typeof n !== 'object') return '';
+                return String(n.summary || n.text || n.content || '').trim();
+            })
+            .filter(Boolean);
+        if (nodeTexts.length > 0) {
+            return nodeTexts.slice(-limit).join('\n\n');
+        }
+    }
+
+    const clean = String(historyText || '').replace(/\r\n/g, '\n').trim();
+    if (!clean) return '';
+
+    const paragraphs = clean.split(/\n\s*\n+/).map(p => p.trim()).filter(Boolean);
+    if (paragraphs.length > 1) {
+        return paragraphs.slice(-limit).join('\n\n');
+    }
+
+    const lines = clean.split('\n').map(l => l.trim()).filter(Boolean);
+    if (lines.length > 1) {
+        return lines.slice(-limit).join('\n');
+    }
+
+    return clean;
 }
 
 export function formatBaiBaiContext(snapshot, historyText = '') {

@@ -59,6 +59,7 @@ export const DEFAULT_SETTINGS = {
         applyStRegex: true,
         stripChainOfThought: true,
         stRecentFloorsCount: 6,
+        memorySummaryFloorsCount: 20,
         phoneRegexOverrides: {},
         phoneUnhiddenFloorsByScope: {},
         onlineContextCount: 30,

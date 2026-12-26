@@ -126,6 +126,7 @@ function formatSnapshotCse(currentSubjects, maxSubjects = DEFAULT_MAX_CSE_SUBJEC
 
 function formatSnapshotFloors(floors, maxFloors = DEFAULT_MAX_SUMMARY_FLOORS) {
     if (!Array.isArray(floors) || !floors.length) return { text: '', count: 0 };
+    if (maxFloors === 0) return { text: '', count: 0 };
     const valid = floors
         .filter(f => f && normalizeText(f.summary))
         .sort((a, b) => {
@@ -134,7 +135,7 @@ function formatSnapshotFloors(floors, maxFloors = DEFAULT_MAX_SUMMARY_FLOORS) {
             if (ai !== bi) return ai - bi;
             return (Number(a.assistantSeq) || 0) - (Number(b.assistantSeq) || 0);
         });
-    const picked = maxFloors > 0 ? valid.slice(-maxFloors) : valid;
+    const picked = Number.isFinite(maxFloors) && maxFloors > 0 ? valid.slice(-maxFloors) : valid;
     const lines = picked.map(f => {
         const seqLabel = Number.isInteger(f.messageIndex)
             ? `第${f.messageIndex}楼`
@@ -317,11 +318,16 @@ export function readMyriadKnotsOfflineContext(expectedChatId = '', options = {})
     }
 
     const opts = options && typeof options === 'object' ? options : {};
+    const maxSummaryFloors = Number.isInteger(opts.maxSummaryFloors) && opts.maxSummaryFloors >= 0
+        ? opts.maxSummaryFloors
+        : Number.isInteger(opts.maxFloors) && opts.maxFloors >= 0
+            ? opts.maxFloors
+            : DEFAULT_MAX_SUMMARY_FLOORS;
     const formatted = formatMyriadKnotsContext({
         prequelText,
         recallText,
         snapshot,
-        maxFloors: Number.isInteger(opts.maxFloors) ? opts.maxFloors : DEFAULT_MAX_SUMMARY_FLOORS,
+        maxFloors: maxSummaryFloors,
         maxTotalChars: Number.isInteger(opts.maxTotalChars) ? opts.maxTotalChars : DEFAULT_MAX_TOTAL_CHARS,
     });
 

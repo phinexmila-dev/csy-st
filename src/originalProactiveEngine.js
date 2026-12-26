@@ -451,16 +451,19 @@ export class FloorProactiveEngine {
 
             // Build shared offline context once per floor using user's selected Tavern Memory Settings
             const sync = settings.sync;
+            const rawSummaryCount = Number(sync.memorySummaryFloorsCount ?? 20);
+            const summaryFloorsLimit = Math.max(0, Number.isFinite(rawSummaryCount) ? Math.floor(rawSummaryCount) : 20);
             const wantPlugin = sync.offlineSource !== 'st_native' && sync.includeBaiBaiBook !== false;
             const book = wantPlugin
                 ? readBaiBaiOfflineContext(charState.chatId, {
                     expectedGroupId: charState.groupId || '',
                     expectedCharacterName: charState.isGroup ? '' : ctx?.name2,
                     expectedChatLength: ctx?.chat?.length,
+                    maxSummaryFloors: summaryFloorsLimit,
                 })
                 : null;
             const mk = wantPlugin
-                ? readMyriadKnotsOfflineContext(charState.chatId)
+                ? readMyriadKnotsOfflineContext(charState.chatId, { maxSummaryFloors: summaryFloorsLimit })
                 : null;
             const baibaiReady = Boolean(book?.available && book.chatMatched && book.formattedContext);
             const mkReady = Boolean(mk?.available && mk.chatMatched && mk.formattedContext);

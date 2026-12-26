@@ -5,6 +5,7 @@ import {
     formatMyriadKnotsContext,
     readMyriadKnotsOfflineContext,
 } from '../src/myriadKnotsBridge.js';
+import { trimBaiBaiHistoryText } from '../src/baibaiBridge.js';
 
 afterEach(() => {
     delete globalThis.qqj_v3_public_bridge_v1;
@@ -204,4 +205,22 @@ test('formatMyriadKnotsContext: respects maxFloors and maxTotalChars', () => {
     assert.equal(res.floorCount, 3);
     assert.ok(res.formattedContext.length <= 41);
     assert.doesNotMatch(res.formattedContext, /第1楼事件内容/);
+
+    const zero = formatMyriadKnotsContext({
+        snapshot: { memory: { floors } },
+        maxFloors: 0,
+    });
+    assert.equal(zero.floorCount, 0);
+    assert.equal(zero.formattedContext, '');
+});
+
+test('trimBaiBaiHistoryText: respects custom summary floor limit', () => {
+    const text = ['第一段', '第二段', '第三段', '第四段'].join('\n\n');
+    assert.equal(trimBaiBaiHistoryText(text, 2), '第三段\n\n第四段');
+    assert.equal(trimBaiBaiHistoryText(text, 0), '');
+    assert.equal(trimBaiBaiHistoryText(text, null), text);
+    assert.equal(
+        trimBaiBaiHistoryText('ignored', 2, [{ summary: '节点1' }, { summary: '节点2' }, { summary: '节点3' }]),
+        '节点2\n\n节点3',
+    );
 });

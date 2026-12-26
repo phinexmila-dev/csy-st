@@ -309,6 +309,41 @@ export default function TavernMemorySettings() {
                             ],
                         })
                         : null,
+                    jsxs('div', {
+                        className: 'flex items-center justify-between gap-3 py-3',
+                        children: [
+                            jsxs('div', {
+                                children: [
+                                    jsx('div', { className: 'text-sm font-medium text-slate-700', children: '最近记忆摘要楼层数' }),
+                                    jsx('div', { className: 'text-xs text-slate-400 mt-0.5', children: '对柏宝书与千千结均生效（默认 20；填 0 表示不附带逐楼摘要段落）' }),
+                                ],
+                            }),
+                            jsx('input', {
+                                type: 'number',
+                                min: 0,
+                                step: 1,
+                                value: data.memorySummaryFloorsCount ?? 20,
+                                disabled: saving,
+                                onChange: e => {
+                                    const raw = e.target.value;
+                                    if (raw === '') {
+                                        setData(prev => ({ ...prev, memorySummaryFloorsCount: '' }));
+                                        return;
+                                    }
+                                    const n = Math.max(0, Math.floor(Number(raw) || 0));
+                                    setData(prev => ({ ...prev, memorySummaryFloorsCount: n }));
+                                    update({ memorySummaryFloorsCount: n });
+                                },
+                                onBlur: () => {
+                                    if (data.memorySummaryFloorsCount === '') {
+                                        setData(prev => ({ ...prev, memorySummaryFloorsCount: 0 }));
+                                        update({ memorySummaryFloorsCount: 0 });
+                                    }
+                                },
+                                className: 'w-20 text-center rounded-xl border border-slate-200 bg-white px-2 py-1 text-sm text-slate-700',
+                            }),
+                        ],
+                    }),
                     toggleRow(
                         '附带酒馆世界书',
                         '读取当前生效的角色书、全局书与聊天世界书条目',
