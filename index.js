@@ -1,10 +1,10 @@
 import {PhoneController} from './src/phoneController.js';
-import {OriginalPhoneUI} from './src/originalPhoneUI.js?v=27';
+import {OriginalPhoneUI} from './src/originalPhoneUI.js?v=28';
 import {makeHostOptions} from './src/originalHostOptions.js';
 import {FloorProactiveEngine} from './src/originalProactiveEngine.js';
 import {bindAccount} from './src/db.js';
 import {getSTContext,primeSTReadOnlyModules,subscribeSTEvents} from './src/stBridge.js';
-const STYLE_VERSION='27';
+const STYLE_VERSION='28';
 function ensureFreshStyle(){
  try{
    const id='csy-st-fresh-style';

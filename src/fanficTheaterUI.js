@@ -21,7 +21,7 @@ import {
   toggleForumLike,
   updateFoundMessage,
   upsertPreset,
-} from './fanficTheaterStore.js?v=27';
+} from './fanficTheaterStore.js?v=28';
 import {
   continueForumReplies,
   generateAo3Chapter,
@@ -31,9 +31,9 @@ import {
   getHostContextSnapshot,
   loadWorldbookPickerEntries,
   resolveTheaterApiConfig,
-} from './fanficTheaterEngine.js?v=27';
+} from './fanficTheaterEngine.js?v=28';
 
-const FT_STYLE_ID = 'csy-ft-style-v27';
+const FT_STYLE_ID = 'csy-ft-style-v28';
 const FT_THEME_CSS = `
 #csy-fanfic-theater {
   position: fixed;
@@ -79,17 +79,113 @@ const FT_THEME_CSS = `
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: max(48px, calc(env(safe-area-inset-top, 0px) + 14px)) 16px 12px;
-  background: rgba(255, 255, 255, 0.90);
+  padding: max(50px, calc(env(safe-area-inset-top, 0px) + 14px)) 16px 12px;
+  background: rgba(255, 255, 255, 0.88);
   backdrop-filter: blur(22px) saturate(160%);
   -webkit-backdrop-filter: blur(22px) saturate(160%);
-  border-bottom: 1px solid rgba(15, 23, 42, 0.06);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.055);
   flex-shrink: 0;
   z-index: 4;
 }
 @media (min-width: 520px) {
   .ft-header { padding: 14px 16px 12px; }
 }
+.ft-shell.is-ao3 .ft-header { background: rgba(252, 248, 243, 0.92); border-bottom-color: rgba(140, 29, 36, 0.10); }
+.ft-shell.is-foundPhone .ft-header { background: #f2f2f2; border-bottom-color: rgba(0, 0, 0, 0.06); }
+.ft-api-pill {
+  padding: 5px 10px; border-radius: 999px; border: 1px solid rgba(15, 23, 42, 0.09);
+  background: rgba(244, 244, 245, 0.9); color: #3f3f46; font-size: 11px; font-weight: 600;
+  cursor: pointer; white-space: nowrap; transition: transform .12s ease, background .14s ease;
+}
+.ft-api-pill:active { transform: scale(.94); }
+.ft-icon-btn svg { width: 15px; height: 15px; display: block; }
+/* Floating Glass Bottom Nav — refined subtle active state */
+.ft-nav {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+  padding: 8px 14px max(28px, calc(env(safe-area-inset-bottom, 0px) + 12px));
+  background: rgba(255, 255, 255, 0.94);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
+  border-top: 1px solid rgba(15, 23, 42, 0.06);
+  flex-shrink: 0;
+}
+@media (min-width: 520px) {
+  .ft-nav { padding: 8px 14px 12px; }
+}
+.ft-shell.is-ao3 .ft-nav { background: rgba(252, 248, 243, 0.96); border-top-color: rgba(140, 29, 36, 0.10); }
+.ft-shell.is-foundPhone .ft-nav { background: #f7f7f7; border-top-color: rgba(0, 0, 0, 0.07); }
+.ft-nav-btn {
+  position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  padding: 6px 4px; border: none; border-radius: 14px; background: transparent;
+  color: #9ca3af; font-size: 10.5px; font-weight: 600; cursor: pointer;
+  transition: color .16s ease, transform .12s ease;
+}
+.ft-nav-btn:active { transform: scale(.94); }
+.ft-nav-btn.is-active { background: transparent; color: #18181b; box-shadow: none; }
+.ft-nav-btn.is-active.nav-ao3 { color: #8c1d24; }
+.ft-nav-btn.is-active.nav-foundPhone { color: #07c160; }
+.ft-nav-btn.is-active::after {
+  content: ''; width: 16px; height: 2.5px; border-radius: 999px; background: currentColor; margin-top: 2px; opacity: .9;
+}
+.ft-nav-icon svg { width: 20px; height: 20px; display: block; }
+/* Hero Empty State & Inspiration Chips */
+.ft-hero-empty {
+  margin-top: 16px; display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 36px 22px 28px; border-radius: 26px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.96) 0%, rgba(255,255,255,0.78) 100%);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.05);
+}
+.ft-hero-empty.is-ao3 {
+  background: linear-gradient(180deg, #fffdfa 0%, #f8f1e9 100%);
+  border-color: #eadfd6; box-shadow: 0 12px 30px rgba(102, 51, 34, 0.07);
+}
+.ft-hero-empty.is-foundPhone {
+  background: #ffffff; border-color: rgba(0, 0, 0, 0.05);
+}
+.ft-hero-badge {
+  width: 60px; height: 60px; border-radius: 20px; display: flex; align-items: center; justify-content: center;
+  margin-bottom: 14px; background: #f4f4f5; color: #27272a;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255,255,255,0.9);
+}
+.ft-hero-badge svg { width: 28px; height: 28px; }
+.ft-hero-badge.is-ao3 { background: #f4e4e5; color: #8c1d24; box-shadow: 0 8px 20px rgba(140, 29, 36, 0.14); }
+.ft-hero-badge.is-foundPhone { background: #e3f9ec; color: #07c160; box-shadow: 0 8px 20px rgba(7, 193, 96, 0.16); }
+.ft-hero-title { font-size: 16px; font-weight: 800; color: #18181b; margin: 0 0 6px; letter-spacing: -0.015em; }
+.ft-hero-empty.is-ao3 .ft-hero-title { font-family: Georgia, "Songti SC", serif; color: #6e181d; font-size: 17px; }
+.ft-hero-desc { font-size: 12.5px; color: #71717a; line-height: 1.65; margin: 0 0 18px; max-width: 260px; }
+.ft-hero-cta {
+  padding: 10px 24px; border-radius: 999px; border: none; font-size: 13.5px; font-weight: 700;
+  color: #fff; background: #18181b; cursor: pointer;
+  box-shadow: 0 8px 20px rgba(24, 24, 27, 0.22); transition: transform .12s ease;
+}
+.ft-hero-cta:active { transform: scale(.96); }
+.ft-hero-cta.is-ao3 { background: #8c1d24; box-shadow: 0 8px 20px rgba(140, 29, 36, 0.26); }
+.ft-hero-cta.is-foundPhone { background: #07c160; box-shadow: 0 8px 20px rgba(7, 193, 96, 0.26); }
+.ft-ideas-wrap { width: 100%; margin-top: 22px; padding-top: 16px; border-top: 1px dashed rgba(15, 23, 42, 0.10); }
+.ft-ideas-label { font-size: 11px; color: #8c8c96; font-weight: 600; margin-bottom: 10px; letter-spacing: 0.04em; }
+.ft-ideas-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+.ft-idea-chip {
+  padding: 6px 12px; border-radius: 999px; border: 1px solid rgba(15, 23, 42, 0.09);
+  background: rgba(255,255,255,0.92); color: #3f3f46; font-size: 11.5px; font-weight: 500;
+  cursor: pointer; transition: transform .12s ease, background .12s ease;
+}
+.ft-idea-chip:active { transform: scale(.95); background: #f4f4f5; }
+.ft-search-mock {
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+  padding: 7px 12px; border-radius: 8px; background: #ffffff; color: #a1a1aa;
+  font-size: 12px; border: 1px solid rgba(0, 0, 0, 0.04);
+}
+.ft-board-strip {
+  display: flex; gap: 7px; overflow-x: auto; padding-bottom: 2px; scrollbar-width: none;
+}
+.ft-board-strip::-webkit-scrollbar { display: none; }
+.ft-board-pill {
+  flex-shrink: 0; padding: 5px 12px; border-radius: 999px; font-size: 11.5px; font-weight: 600;
+  background: rgba(255,255,255,0.85); color: #52525b; border: 1px solid rgba(15, 23, 42, 0.06);
+  cursor: pointer;
+}
+.ft-board-pill.is-active { background: #18181b; color: #ffffff; border-color: #18181b; }
 .ft-title-wrap { flex: 1; min-width: 0; }
 .ft-title { font-size: 16px; font-weight: 700; color: #18181b; letter-spacing: -0.01em; line-height: 1.25; }
 .ft-subtitle { font-size: 11px; color: #71717a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 1px; }
@@ -566,35 +662,37 @@ export class FanficTheaterUI {
     this.isOpen = true;
 
     const root = this.root = el('div', { id: 'csy-fanfic-theater', role: 'dialog', 'aria-label': 'CSY 同人剧场' });
-    const shell = this.shellEl = el('div', { className: 'ft-shell' });
+    const shell = this.shellEl = el('div', { className: `ft-shell is-${this.tab}` });
+
+    const backupBtn = el('button', { type: 'button', className: 'ft-icon-btn', title: '导出备份', 'aria-label': '导出备份', onclick: () => this.exportBackup() });
+    backupBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>';
+    const importBtn = el('button', { type: 'button', className: 'ft-icon-btn', title: '导入备份', 'aria-label': '导入备份', onclick: () => this.triggerImport() });
+    importBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>';
+
+    const prefLabels = { auto: '副优先', sub: '副API', main: '主API' };
+    const apiCycleBtn = this.apiCycleBtn = el('button', {
+      type: 'button',
+      className: 'ft-api-pill',
+      title: '点击切换生成通道',
+      textContent: prefLabels[this.apiPreference] || '副优先',
+      onclick: async () => {
+        const order = ['auto', 'sub', 'main'];
+        this.apiPreference = order[(order.indexOf(this.apiPreference) + 1) % order.length];
+        apiCycleBtn.textContent = prefLabels[this.apiPreference];
+        await this.refreshEnv().catch(err => this.notify(err?.message || '读取环境失败', 'error'));
+        this.renderHeaderSubtitle();
+      },
+    });
 
     const header = el('header', { className: 'ft-header' },
       el('button', { type: 'button', className: 'ft-icon-btn', 'aria-label': '关闭剧场', textContent: '←', onclick: () => this.close() }),
       el('div', { className: 'ft-title-wrap' },
-        el('div', { className: 'ft-title', textContent: '同人剧场' }),
+        el('div', { className: 'ft-title', textContent: this.getHeaderTitle() }),
         el('div', { className: 'ft-subtitle', textContent: `${this.hostCtx?.charName || '角色'} · ${this.apiLabel}` }),
       ),
-      el('div', { className: 'ft-header-actions' },
-        el('button', { type: 'button', className: 'ft-chip-btn', textContent: '备份', onclick: () => this.exportBackup() }),
-        el('button', { type: 'button', className: 'ft-chip-btn', textContent: '导入', onclick: () => this.triggerImport() }),
-      ),
+      el('div', { className: 'ft-header-actions' }, apiCycleBtn, backupBtn, importBtn),
     );
-
-    const apiBar = el('div', { className: 'ft-api-bar' },
-      el('span', { className: 'ft-api-label', textContent: '生成通道：' }),
-      ...['auto', 'sub', 'main'].map(pref => el('button', {
-        type: 'button',
-        className: `ft-seg-btn ${this.apiPreference === pref ? 'is-active' : ''}`,
-        textContent: pref === 'auto' ? '自动(副优先)' : (pref === 'sub' ? '副 API' : '主 API'),
-        onclick: async () => {
-          this.apiPreference = pref;
-          await this.refreshEnv().catch(err => this.notify(err?.message || '读取环境失败', 'error'));
-          this.renderHeaderSubtitle();
-          this.renderApiBar(apiBar);
-        },
-      })),
-    );
-    this.apiBarEl = apiBar;
+    this.titleEl = header.querySelector('.ft-title');
     this.subtitleEl = header.querySelector('.ft-subtitle');
 
     const statusEl = this.statusEl = el('div', { className: 'ft-status', hidden: true });
@@ -602,7 +700,7 @@ export class FanficTheaterUI {
 
     const nav = this.navEl = el('nav', { className: 'ft-nav', 'aria-label': '剧场板块' });
 
-    shell.append(header, apiBar, statusEl, bodyEl, nav);
+    shell.append(header, statusEl, bodyEl, nav);
     root.append(shell);
     root.addEventListener('click', e => {
       if (e.target === root) this.close();
@@ -639,7 +737,15 @@ export class FanficTheaterUI {
     this.root = null;
   }
 
+  getHeaderTitle() {
+    if (this.tab === 'ao3') return 'AO3 作品库';
+    if (this.tab === 'foundPhone') return '微信 · 捡手机';
+    return '吃瓜论坛';
+  }
+
   renderHeaderSubtitle() {
+    if (this.shellEl) this.shellEl.className = `ft-shell is-${this.tab}`;
+    if (this.titleEl) this.titleEl.textContent = this.getHeaderTitle();
     if (this.subtitleEl) {
       this.subtitleEl.textContent = `${this.hostCtx?.charName || '角色'} · ${this.apiLabel}`;
     }
@@ -665,6 +771,7 @@ export class FanficTheaterUI {
   }
 
   render() {
+    this.renderHeaderSubtitle();
     this.renderNav();
     this.renderBody();
   }
@@ -687,7 +794,7 @@ export class FanficTheaterUI {
       iconSpan.innerHTML = icons[item.id];
       this.navEl.append(el('button', {
         type: 'button',
-        className: `ft-nav-btn ${this.tab === item.id ? 'is-active' : ''}`,
+        className: `ft-nav-btn nav-${item.id} ${this.tab === item.id ? 'is-active' : ''}`,
         onclick: () => {
           this.tab = item.id;
           this.view = 'list';
@@ -837,14 +944,51 @@ export class FanficTheaterUI {
   // ==================== FORUM ====================
 
   renderForumList() {
-    this.bodyEl.append(el('div', { className: 'ft-section-head' },
-      el('div', { className: 'ft-section-title', textContent: '吃瓜论坛体' }),
-      el('button', { type: 'button', className: 'ft-primary-btn', textContent: '+ 发新帖', onclick: () => { this.view = 'create'; this.renderBody(); } }),
+    this.bodyEl.append(el('div', { className: 'ft-board-strip' },
+      ...['全部热帖', '吃瓜综合', '校园墙', '匿名树洞', '深夜碎碎念'].map((b, i) => el('button', {
+        type: 'button',
+        className: `ft-board-pill ${i === 0 ? 'is-active' : ''}`,
+        textContent: b,
+        onclick: () => {
+          if (i > 0 && this.draft.forum) this.draft.forum.board = b;
+          this.view = 'create';
+          this.renderBody();
+        },
+      })),
     ));
     if (!this.state.forum.length) {
-      this.bodyEl.append(el('div', { className: 'ft-empty', textContent: '还没有论坛帖子。点右上角「+ 发新帖」，让网友/角色开一楼吃瓜贴吧！' }));
+      const badge = el('div', { className: 'ft-hero-badge' });
+      badge.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/></svg>';
+      const ideas = [
+        { label: '深夜楼下偶遇', board: '吃瓜综合', premise: '有人深夜下楼拿外卖，正好撞见角色在楼下等人，帖子瞬间盖起高楼。' },
+        { label: '匿名求助贴', board: '匿名树洞', premise: '网友匿名吐槽对象嘴硬心软，结果当事人疑似顺着网线来评论区对线了。' },
+        { label: '聚会掉马现场', board: '校园墙', premise: '同学聚会上不小心漏出的小细节，被全校吃瓜群众扒了个底朝天。' },
+      ];
+      this.bodyEl.append(el('div', { className: 'ft-hero-empty' },
+        badge,
+        el('h3', { className: 'ft-hero-title', textContent: '广场还挺安静' }),
+        el('p', { className: 'ft-hero-desc', textContent: '选个发帖人（网友 / 角色 / 你），一键生成带楼中楼互怼的吃瓜热帖。' }),
+        el('button', { type: 'button', className: 'ft-hero-cta', textContent: '+ 开一楼热帖', onclick: () => { this.view = 'create'; this.renderBody(); } }),
+        el('div', { className: 'ft-ideas-wrap' },
+          el('div', { className: 'ft-ideas-label', textContent: '试试这些灵感' }),
+          el('div', { className: 'ft-ideas-grid' }, ...ideas.map(idea => el('button', {
+            type: 'button',
+            className: 'ft-idea-chip',
+            textContent: idea.label,
+            onclick: () => {
+              this.draft.forum = { ...this.draft.forum, board: idea.board, premise: idea.premise, posterType: 'netizen' };
+              this.view = 'create';
+              this.renderBody();
+            },
+          }))),
+        ),
+      ));
       return;
     }
+    this.bodyEl.append(el('div', { className: 'ft-section-head' },
+      el('div', { className: 'ft-section-title', textContent: '热帖广场' }),
+      el('button', { type: 'button', className: 'ft-primary-btn', textContent: '+ 发新帖', onclick: () => { this.view = 'create'; this.renderBody(); } }),
+    ));
     const list = el('div', { className: 'ft-card-list' });
     for (const post of this.state.forum) {
       list.append(el('article', {
@@ -1043,14 +1187,39 @@ export class FanficTheaterUI {
   // ==================== AO3 ====================
 
   renderAo3List() {
+    if (!this.state.ao3.length) {
+      const badge = el('div', { className: 'ft-hero-badge is-ao3' });
+      badge.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/><line x1="9" y1="8" x2="16" y2="8"/><line x1="9" y1="12" x2="14" y2="12"/></svg>';
+      const ideas = [
+        { label: '雨夜重逢', rating: 'T', tags: '重逢, 破镜重圆, 雨夜', premise: '分别三年后的一个暴雨夜，你们在旧街角的避雨屋檐下再次相遇。' },
+        { label: '契约恋人', rating: 'M', tags: '先婚后爱, 暗恋, 拉扯', premise: '一纸各取所需的合约，却在日复一日的同居中渐渐失控。' },
+        { label: '失忆反转', rating: 'T', tags: '失忆, 双向奔赴, 甜虐', premise: '一场意外让他忘记了很多人，却本能地只记得关于你的每一个习惯。' },
+      ];
+      this.bodyEl.append(el('div', { className: 'ft-hero-empty is-ao3' },
+        badge,
+        el('h3', { className: 'ft-hero-title', textContent: 'Archive of Our Own' }),
+        el('p', { className: 'ft-hero-desc', textContent: '支持分级、标签、CP/CB 关系线（默认仅写角色×你），还能无限续章与收 Kudos。' }),
+        el('button', { type: 'button', className: 'ft-hero-cta is-ao3', textContent: '+ 起稿新作品', onclick: () => { this.view = 'create'; this.renderBody(); } }),
+        el('div', { className: 'ft-ideas-wrap' },
+          el('div', { className: 'ft-ideas-label', textContent: '一键套用脑洞' }),
+          el('div', { className: 'ft-ideas-grid' }, ...ideas.map(idea => el('button', {
+            type: 'button',
+            className: 'ft-idea-chip',
+            textContent: idea.label,
+            onclick: () => {
+              this.draft.ao3 = { ...this.draft.ao3, rating: idea.rating, tags: idea.tags, premise: idea.premise };
+              this.view = 'create';
+              this.renderBody();
+            },
+          }))),
+        ),
+      ));
+      return;
+    }
     this.bodyEl.append(el('div', { className: 'ft-section-head' },
       el('div', { className: 'ft-section-title ft-ao3-wordmark', textContent: 'Archive of Our Own' }),
       el('button', { type: 'button', className: 'ft-primary-btn ft-ao3-btn', textContent: '+ 新作品', onclick: () => { this.view = 'create'; this.renderBody(); } }),
     ));
-    if (!this.state.ao3.length) {
-      this.bodyEl.append(el('div', { className: 'ft-empty', textContent: '作品库还是空的。点击右上角「+ 新作品」开始产粮吧！' }));
-      return;
-    }
     const list = el('div', { className: 'ft-card-list' });
     for (const work of this.state.ao3) {
       const totalWords = (work.chapters || []).reduce((sum, ch) => sum + (ch.wordCount || 0), 0);
@@ -1284,14 +1453,40 @@ export class FanficTheaterUI {
   // ==================== FOUND PHONE (捡手机) ====================
 
   renderFoundList() {
-    this.bodyEl.append(el('div', { className: 'ft-section-head' },
-      el('div', { className: 'ft-section-title', textContent: '捡手机 · 聊天体' }),
-      el('button', { type: 'button', className: 'ft-primary-btn', textContent: '+ 新建聊天体', onclick: () => { this.view = 'create'; this.renderBody(); } }),
-    ));
+    this.bodyEl.append(el('div', { className: 'ft-search-mock', textContent: '🔍 搜索聊天体记录' }));
     if (!this.state.foundPhone.length) {
-      this.bodyEl.append(el('div', { className: 'ft-empty', textContent: '还没有捡手机存档。点右上角「+ 新建聊天体」，任意切换身份、编辑每条气泡（文字/照片/语音/定位/红包/转账/通话）！' }));
+      const badge = el('div', { className: 'ft-hero-badge is-foundPhone' });
+      badge.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>';
+      const ideas = [
+        { label: '微醺发错消息', title: '凌晨一点的语音条', premise: '角色微醺后本想发备忘录，结果不小心直接发到了你的微信上。' },
+        { label: '嘴硬关心', title: '下雨记得带伞', premise: '嘴上说着顺路而已，其实专门绕了半座城过来送伞和热饮。' },
+        { label: '意外转账', title: '这笔钱什么意思', premise: '深夜突然收到一笔备注暧昧的转账，两个人装傻又试探。' },
+      ];
+      this.bodyEl.append(el('div', { className: 'ft-hero-empty is-foundPhone' },
+        badge,
+        el('h3', { className: 'ft-hero-title', textContent: '还没有聊天体' }),
+        el('p', { className: 'ft-hero-desc', textContent: '文字、照片、语音、定位、红包、转账与通话都能生成，点击任意气泡即可编辑。' }),
+        el('button', { type: 'button', className: 'ft-hero-cta is-foundPhone', textContent: '+ 新建聊天体', onclick: () => { this.view = 'create'; this.renderBody(); } }),
+        el('div', { className: 'ft-ideas-wrap' },
+          el('div', { className: 'ft-ideas-label', textContent: '挑一个开聊梗' }),
+          el('div', { className: 'ft-ideas-grid' }, ...ideas.map(idea => el('button', {
+            type: 'button',
+            className: 'ft-idea-chip',
+            textContent: idea.label,
+            onclick: () => {
+              this.draft.foundPhone = { ...this.draft.foundPhone, title: idea.title, premise: idea.premise };
+              this.view = 'create';
+              this.renderBody();
+            },
+          }))),
+        ),
+      ));
       return;
     }
+    this.bodyEl.append(el('div', { className: 'ft-section-head' },
+      el('div', { className: 'ft-section-title', textContent: '聊天体存档' }),
+      el('button', { type: 'button', className: 'ft-primary-btn', textContent: '+ 新建', onclick: () => { this.view = 'create'; this.renderBody(); } }),
+    ));
     const list = el('div', { className: 'ft-card-list' });
     for (const chat of this.state.foundPhone) {
       list.append(el('article', {
