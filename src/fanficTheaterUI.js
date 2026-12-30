@@ -21,7 +21,7 @@ import {
   toggleForumLike,
   updateFoundMessage,
   upsertPreset,
-} from './fanficTheaterStore.js?v=26';
+} from './fanficTheaterStore.js?v=27';
 import {
   continueForumReplies,
   generateAo3Chapter,
@@ -31,9 +31,9 @@ import {
   getHostContextSnapshot,
   loadWorldbookPickerEntries,
   resolveTheaterApiConfig,
-} from './fanficTheaterEngine.js?v=26';
+} from './fanficTheaterEngine.js?v=27';
 
-const FT_STYLE_ID = 'csy-ft-style-v26';
+const FT_STYLE_ID = 'csy-ft-style-v27';
 const FT_THEME_CSS = `
 #csy-fanfic-theater {
   position: fixed;
@@ -74,18 +74,21 @@ const FT_THEME_CSS = `
     box-shadow: 0 28px 80px rgba(15, 23, 42, 0.34), 0 0 0 1.5px rgba(255, 255, 255, 0.65);
   }
 }
-/* Glass Header */
+/* Glass Header — generous top safe area for mobile status bars (even when env() returns 0) */
 .ft-header {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: calc(10px + env(safe-area-inset-top, 0px)) 14px 10px;
-  background: rgba(255, 255, 255, 0.84);
-  backdrop-filter: blur(20px) saturate(160%);
-  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  padding: max(48px, calc(env(safe-area-inset-top, 0px) + 14px)) 16px 12px;
+  background: rgba(255, 255, 255, 0.90);
+  backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%);
   border-bottom: 1px solid rgba(15, 23, 42, 0.06);
   flex-shrink: 0;
   z-index: 4;
+}
+@media (min-width: 520px) {
+  .ft-header { padding: 14px 16px 12px; }
 }
 .ft-title-wrap { flex: 1; min-width: 0; }
 .ft-title { font-size: 16px; font-weight: 700; color: #18181b; letter-spacing: -0.01em; line-height: 1.25; }
@@ -129,14 +132,18 @@ const FT_THEME_CSS = `
 }
 /* Floating Glass Bottom Nav */
 .ft-nav {
-  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
-  padding: 8px 12px calc(10px + env(safe-area-inset-bottom, 0px));
-  background: rgba(255, 255, 255, 0.88);
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px;
+  padding: 8px 14px max(20px, calc(env(safe-area-inset-bottom, 0px) + 10px));
+  background: rgba(255, 255, 255, 0.92);
   backdrop-filter: blur(22px) saturate(160%);
   -webkit-backdrop-filter: blur(22px) saturate(160%);
   border-top: 1px solid rgba(15, 23, 42, 0.06);
   flex-shrink: 0;
 }
+@media (min-width: 520px) {
+  .ft-nav { padding: 8px 14px 12px; }
+}
+.ft-nav-icon svg { width: 18px; height: 18px; display: block; }
 .ft-nav-btn {
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
   padding: 7px 4px; border: none; border-radius: 14px; background: transparent;
@@ -665,12 +672,19 @@ export class FanficTheaterUI {
   renderNav() {
     if (!this.navEl) return;
     this.navEl.innerHTML = '';
+    const icons = {
+      forum: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>',
+      ao3: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>',
+      foundPhone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="3"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>',
+    };
     const items = [
-      { id: 'forum', icon: '💬', label: '论坛体', count: this.state.forum.length },
-      { id: 'ao3', icon: '📚', label: 'AO3', count: this.state.ao3.length },
-      { id: 'foundPhone', icon: '📱', label: '捡手机', count: this.state.foundPhone.length },
+      { id: 'forum', label: '论坛体', count: this.state.forum.length },
+      { id: 'ao3', label: 'AO3', count: this.state.ao3.length },
+      { id: 'foundPhone', label: '捡手机', count: this.state.foundPhone.length },
     ];
     for (const item of items) {
+      const iconSpan = el('span', { className: 'ft-nav-icon' });
+      iconSpan.innerHTML = icons[item.id];
       this.navEl.append(el('button', {
         type: 'button',
         className: `ft-nav-btn ${this.tab === item.id ? 'is-active' : ''}`,
@@ -683,8 +697,8 @@ export class FanficTheaterUI {
           this.render();
         },
       },
-      el('span', { className: 'ft-nav-icon', textContent: item.icon }),
-      el('span', { className: 'ft-nav-label', textContent: `${item.label} (${item.count})` }),
+      iconSpan,
+      el('span', { className: 'ft-nav-label', textContent: item.count > 0 ? `${item.label} · ${item.count}` : item.label }),
       ));
     }
   }
