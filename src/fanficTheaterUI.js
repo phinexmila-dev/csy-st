@@ -200,12 +200,32 @@ export class FanficTheaterUI {
     this.activeId = null;
     this.editingMsgId = null;
     this.statusMsg = '';
-    await this.refreshEnv();
     if (this.root) this.root.remove();
     this.isOpen = true;
 
     const root = this.root = el('div', { id: 'csy-fanfic-theater', role: 'dialog', 'aria-label': 'CSY 同人剧场' });
-    const shell = el('div', { className: 'ft-shell' });
+    // Inline critical overlay positioning so UI is always visible even if browser caches older style.css
+    Object.assign(root.style, {
+      position: 'fixed',
+      inset: '0',
+      zIndex: '2147483500',
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      background: 'rgba(15, 23, 42, 0.58)',
+    });
+    const shell = this.shellEl = el('div', { className: 'ft-shell' });
+    Object.assign(shell.style, {
+      width: '100%',
+      maxWidth: '560px',
+      height: '100%',
+      maxHeight: '100dvh',
+      background: '#f6f7fb',
+      color: '#1e293b',
+      display: 'flex',
+      flexDirection: 'column',
+      overflow: 'hidden',
+    });
 
     const header = el('header', { className: 'ft-header' },
       el('button', { type: 'button', className: 'ft-icon-btn', 'aria-label': '关闭剧场', textContent: '←', onclick: () => this.close() }),
@@ -227,7 +247,7 @@ export class FanficTheaterUI {
         textContent: pref === 'auto' ? '自动(副优先)' : (pref === 'sub' ? '副 API' : '主 API'),
         onclick: async () => {
           this.apiPreference = pref;
-          await this.refreshEnv();
+          await this.refreshEnv().catch(err => this.notify(err?.message || '读取环境失败', 'error'));
           this.renderHeaderSubtitle();
           this.renderApiBar(apiBar);
         },
@@ -256,7 +276,18 @@ export class FanficTheaterUI {
       }
     };
     window.addEventListener('keydown', this.onKey);
+    // Load local state immediately so UI opens instantaneously with zero lag
+    this.state = loadTheaterState(this.scopeKey, this.storage);
+    this.presets = loadTheaterPresets(this.storage);
     this.render();
+    try {
+      await this.refreshEnv();
+      if (!this.isOpen) return;
+      this.renderHeaderSubtitle();
+      this.render();
+    } catch (err) {
+      this.notify(err?.message || '读取酒馆环境失败，仍可离线浏览与编辑。', 'error');
+    }
   }
 
   close() {
