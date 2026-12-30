@@ -17,6 +17,7 @@ export function patchBridge(file,s){
  }
  if(file==='assets/OSContext-BD0bsZbn.js'){
     s=once(s,'N(t.map(xX)),n&&oe(n);','N(t.map(xX)),n&&oe({...n,avatar:n.avatar||SX(n.name||`User`)});');
+    s=once(s,',{id:i.Gemini,name:`Gemini`,icon:`Gemini`,color:`blue`}],Lq=new Set',',{id:i.Gemini,name:`Gemini`,icon:`Gemini`,color:`blue`},{id:`ft_forum`,name:`论坛体`,icon:`Social`,color:`indigo`},{id:`ft_ao3`,name:`AO3`,icon:`Novel`,color:`rose`},{id:`ft_found`,name:`捡手机`,icon:`CheckPhone`,color:`emerald`}],Lq=new Set');
     s=once(s,'Lq=new Set([i.FAQ,i.Crosstime,i.Gemini,i.ChillBoxLiarsTavern,i.ChillBoxLife])','Lq=new Set([i.FAQ,i.Crosstime,i.Gemini,i.ChillBoxLiarsTavern,i.ChillBoxLife,i.Date,i.Theater,i.StoryPhone,i.ChatGPT,i.Claude,i.BusRealtime,i.ExpressTracking,i.HotSearch,i.XhsStock,i.XhsFreeRoam,i.HalfSugar,i.Accounting,i.Study,i.Bank,i.SpecialMoments])');
     s=once(s,'## Available character accounts\\n${sy(e.characters,e.char)}`,user:o','## Available character accounts\\n${sy(e.characters,e.char)}${globalThis.__csyStTag}`,user:o');
     // Ledger and local memory receive the original, online-only prompt. The marker expands only in the final approved network request.
@@ -39,7 +40,7 @@ export function patchBridge(file,s){
     s=once(
         s,
         'Si=[{title:`Together`,layout:`collage`,supportsDesktopDecorations:!1,appIds:[c.Theater,c.Trajectory,c.Date,c.Game,c.NianNian,c.LoveShow,c.QuickTransmigration]},{title:`Our Story`,layout:`grid`,supportsDesktopDecorations:!0,appIds:[c.CheckPhone,c.ResidentMode,c.Room,c.Social,c.EchoRecord,c.Gallery,c.LucidDream,c.XhsFreeRoam,c.XhsStock]},{title:`Daily Life`,layout:`grid`,supportsDesktopDecorations:!1,appIds:[c.Journal,c.CollectionHall,c.Novel,c.HalfSugar,c.Accounting,c.Study,c.Bank,c.Schedule,c.BusRealtime,c.ExpressTracking,c.HotSearch,c.ChatGPT,c.Claude,c.Music,c.Zhaixinglou,c.SpecialMoments]}',
-        'Si=[{title:`Together`,layout:`collage`,supportsDesktopDecorations:!1,appIds:[c.Trajectory,c.Game,c.NianNian,c.LoveShow,c.QuickTransmigration]},{title:`Our Story`,layout:`grid`,supportsDesktopDecorations:!0,appIds:[c.CheckPhone,c.ResidentMode,c.Room,c.Social,c.EchoRecord,c.Gallery,c.LucidDream]},{title:`Daily Life`,layout:`grid`,supportsDesktopDecorations:!1,appIds:[c.Journal,c.CollectionHall,c.Novel,c.Schedule,c.Music,c.Zhaixinglou]}'
+        'Si=[{title:`Together`,layout:`collage`,supportsDesktopDecorations:!1,appIds:[c.Trajectory,c.Game,c.NianNian,c.LoveShow,c.QuickTransmigration]},{title:`Our Story`,layout:`grid`,supportsDesktopDecorations:!0,appIds:[c.CheckPhone,c.ResidentMode,c.Room,c.Social,c.EchoRecord,c.Gallery,c.LucidDream]},{title:`Daily Life`,layout:`grid`,supportsDesktopDecorations:!1,appIds:[c.Journal,c.CollectionHall,c.Novel,c.Schedule,c.Music,c.Zhaixinglou,`ft_forum`,`ft_ao3`,`ft_found`]}'
     );
     s=once(
         s,

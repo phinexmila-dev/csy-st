@@ -1,7 +1,7 @@
 import {scopeNames} from './originalStorage.js';
 import {hostData} from './originalHostBridge.js';
 import {FanficTheaterUI} from './fanficTheaterUI.js';
-const entryUrl=new URL('../original/index.html?v=22',import.meta.url);
+const entryUrl=new URL('../original/index.html?v=23',import.meta.url);
 const entry=entryUrl.href;
 const butterfly=new URL('../original/assets/chuanjian/home-entry-butterfly.png',import.meta.url);
 const MINI_ASPECT=1.85;
@@ -276,7 +276,6 @@ export class OriginalPhoneUI {
      return b;
    };
    menu.append(
-     mkItem('同人剧场（论坛/AO3/捡手机）',{role:'menuitem','data-action':'theater'},()=>{this.setMenuOpen(false);this.theater.open().catch(err=>this.error(err));}),
      mkItem('小窗小手机',{role:'menuitemradio','data-mode':'mini','aria-checked':'false'},()=>this.setMode('mini')),
      mkItem('全屏小手机',{role:'menuitemradio','data-mode':'fullscreen','aria-checked':'true'},()=>this.setMode('fullscreen')),
      mkItem('后台挂起小手机',{role:'menuitem','data-action':'background'},()=>this.setBackground(true)),
@@ -297,7 +296,7 @@ export class OriginalPhoneUI {
    const frame=this.frame=document.createElement('iframe');frame.title='CSY-OS';frame.id='csy-st-original-frame';frame.setAttribute('sandbox','allow-scripts allow-same-origin allow-downloads allow-modals');frame.referrerPolicy='no-referrer';frame.allow='autoplay';
    const abort=this.abort=new AbortController();const alive=()=>{try{const loc=frame.contentWindow.location;return this.accountOK()&&this.seq===seq&&this.isOpen&&frame.isConnected&&loc.origin===entryUrl.origin&&loc.pathname===entryUrl.pathname&&this.c.assertScope(key)===key;}catch{return false;}};
    const guard=()=>{if(!alive())throw new DOMException('酒馆会话已切换','AbortError');};
-   frame.__csyStEnvironment=Object.freeze({names,alive,signal:abort.signal,...hostData(key,guard),close:()=>{if(this.isOpen&&this.seq===seq)this.close();}});
+   frame.__csyStEnvironment=Object.freeze({names,alive,signal:abort.signal,...hostData(key,guard),openTheater:tab=>{if(this.isOpen&&this.seq===seq)this.theater.open(tab).catch(err=>this.error(err));},close:()=>{if(this.isOpen&&this.seq===seq)this.close();}});
    root.addEventListener('click',e=>{
      if(this.menu&&!this.menu.hidden&&!this.menu.contains(e.target)&&e.target!==this.innerOrb){this.setMenuOpen(false);return;}
      if(e.target===root&&this.mode==='fullscreen'&&(Number(window.innerWidth)||0)>620)this.close();
