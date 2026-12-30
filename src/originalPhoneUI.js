@@ -1,7 +1,7 @@
 import {scopeNames} from './originalStorage.js';
 import {hostData} from './originalHostBridge.js';
-import {FanficTheaterUI} from './fanficTheaterUI.js';
-const entryUrl=new URL('../original/index.html?v=24',import.meta.url);
+import {FanficTheaterUI} from './fanficTheaterUI.js?v=25';
+const entryUrl=new URL('../original/index.html?v=25',import.meta.url);
 const entry=entryUrl.href;
 const butterfly=new URL('../original/assets/chuanjian/home-entry-butterfly.png',import.meta.url);
 const MINI_ASPECT=1.85;

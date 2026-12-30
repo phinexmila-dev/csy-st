@@ -21,7 +21,7 @@ import {
   toggleForumLike,
   updateFoundMessage,
   upsertPreset,
-} from './fanficTheaterStore.js';
+} from './fanficTheaterStore.js?v=25';
 import {
   continueForumReplies,
   generateAo3Chapter,
@@ -31,7 +31,7 @@ import {
   getHostContextSnapshot,
   loadWorldbookPickerEntries,
   resolveTheaterApiConfig,
-} from './fanficTheaterEngine.js';
+} from './fanficTheaterEngine.js?v=25';
 
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
