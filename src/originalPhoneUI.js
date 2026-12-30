@@ -1,5 +1,6 @@
 import {scopeNames} from './originalStorage.js';
 import {hostData} from './originalHostBridge.js';
+import {FanficTheaterUI} from './fanficTheaterUI.js';
 const entryUrl=new URL('../original/index.html?v=22',import.meta.url);
 const entry=entryUrl.href;
 const butterfly=new URL('../original/assets/chuanjian/home-entry-butterfly.png',import.meta.url);
@@ -7,7 +8,7 @@ const MINI_ASPECT=1.85;
 const MINI_BASE_W=390;
 const MINI_BASE_H=Math.round(MINI_BASE_W*MINI_ASPECT); // 722
 export class OriginalPhoneUI {
- constructor(controller,{account,isAccountCurrent=()=>true}){this.c=controller;this.account=account;this.accountOK=isAccountCurrent;this.seq=0;this.isOpen=false;this.isBackground=false;this.mode='fullscreen';this.miniDragged=false;this.userMiniW=null;this.unreadCount=0;}
+ constructor(controller,{account,isAccountCurrent=()=>true}){this.c=controller;this.account=account;this.accountOK=isAccountCurrent;this.seq=0;this.isOpen=false;this.isBackground=false;this.mode='fullscreen';this.miniDragged=false;this.userMiniW=null;this.unreadCount=0;this.theater=new FanficTheaterUI({account,getScopeKey:()=>this.key||this.c.state.scopeKey||'global'});}
  mount(){
    const orb=this.orb=document.createElement('button');orb.id='csy-st-orb';orb.type='button';orb.title='打开 CSY 小手机';orb.setAttribute('aria-label',orb.title);const img=document.createElement('img');img.src=butterfly.href;img.alt='';img.draggable=false;const badge=this.badge=document.createElement('span');badge.id='csy-st-orb-badge';badge.hidden=true;orb.append(img,badge);document.body.append(orb);
    let start=null,dragged=false;orb.addEventListener('pointerdown',e=>{if(!e.isPrimary||e.button!==0)return;const r=orb.getBoundingClientRect();start={x:e.clientX,y:e.clientY,left:r.left,top:r.top};dragged=false;orb.setPointerCapture?.(e.pointerId);});
@@ -275,6 +276,7 @@ export class OriginalPhoneUI {
      return b;
    };
    menu.append(
+     mkItem('同人剧场（论坛/AO3/捡手机）',{role:'menuitem','data-action':'theater'},()=>{this.setMenuOpen(false);this.theater.open().catch(err=>this.error(err));}),
      mkItem('小窗小手机',{role:'menuitemradio','data-mode':'mini','aria-checked':'false'},()=>this.setMode('mini')),
      mkItem('全屏小手机',{role:'menuitemradio','data-mode':'fullscreen','aria-checked':'true'},()=>this.setMode('fullscreen')),
      mkItem('后台挂起小手机',{role:'menuitem','data-action':'background'},()=>this.setBackground(true)),
@@ -316,5 +318,5 @@ export class OriginalPhoneUI {
    },1200);
  }
  close(focus=true){this.seq++;this.isOpen=false;this.isBackground=false;this.key='';this.abort?.abort();clearInterval(this.poll);if(this.frame)delete this.frame.__csyStEnvironment;this.root?.remove();this.frame=null;this.shell=null;this.innerOrb=null;this.menu=null;this.root=null;if(this.orb){this.orb.hidden=false;this.orb.classList.remove('is-bg-running');this.orb.title='打开 CSY 小手机';this.orb.setAttribute('aria-label','打开 CSY 小手机');if(focus)this.orb.focus({preventScroll:true});}}
- destroy(){this.stop?.();this.close(false);this.orb?.remove();window.removeEventListener('keydown',this.onKey);window.removeEventListener('resize',this.onResize);}
+ destroy(){this.stop?.();this.theater?.close?.();this.close(false);this.orb?.remove();window.removeEventListener('keydown',this.onKey);window.removeEventListener('resize',this.onResize);}
 }
